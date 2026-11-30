@@ -527,16 +527,19 @@ def _is_ready_at_packstation(zustellung: dict) -> bool:
 _READY_FOR_PICKUP_RE = re.compile(r"zur\s+abholung\s+bereit\b", re.IGNORECASE)
 
 
-def _reads_ready_for_pickup(verlauf: dict, events: list) -> bool:
-    """A Filiale/Paketshop arrival stays on rung 4; only the text says so.
+_REDIRECTED_TO_BRANCH_RE = re.compile(
+    r"in\s+die\s+filiale\s+umgeleitet|in\s+filiale\s+abholbereit", re.IGNORECASE
+)
 
-    No structured field marks it, unlike a Packstation. Read from a
-    third-party integration's fix, not yet seen on a parcel of ours.
-    """
+
+def _current_text_matches(
+    pattern: re.Pattern[str], verlauf: dict, events: list
+) -> bool:
+    """Whether ``status``, ``kurzStatus`` or the newest event reads ``pattern``."""
     newest = events[-1] if events and isinstance(events[-1], dict) else {}
     texts = (verlauf.get("status"), verlauf.get("kurzStatus"), newest.get("status"))
     return any(
-        isinstance(text, str) and _READY_FOR_PICKUP_RE.search(_TAG_RE.sub("", text))
+        isinstance(text, str) and pattern.search(_TAG_RE.sub("", text))
         for text in texts
     )
 
@@ -924,11 +927,17 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         details.get("liveTracking"), zustellung
     ) or _delivery_window(zustellung)
 
-    at_pickup_point = _is_ready_at_packstation(zustellung) or _reads_ready_for_pickup(
-        verlauf, events
+    # A Filiale/Paketshop arrival stays on rung 4 and, unlike a Packstation,
+    # has no structured field: only the text says so. The same holds for a
+    # parcel redirected to a branch, which is not on the van any more.
+    at_pickup_point = _is_ready_at_packstation(zustellung) or _current_text_matches(
+        _READY_FOR_PICKUP_RE, verlauf, events
     )
-    if status is ParcelStatus.OUT_FOR_DELIVERY and at_pickup_point:
-        status = ParcelStatus.AT_PICKUP_POINT
+    if status is ParcelStatus.OUT_FOR_DELIVERY:
+        if at_pickup_point:
+            status = ParcelStatus.AT_PICKUP_POINT
+        elif _current_text_matches(_REDIRECTED_TO_BRANCH_RE, verlauf, events):
+            status = ParcelStatus.IN_TRANSIT
 
     # Confirmed live: shipment-level `retoure`/`ruecksendung` flags, distinct
     # from the per-event `events[].ruecksendung` — ORed since either can be

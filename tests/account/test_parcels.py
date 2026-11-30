@@ -9,6 +9,7 @@ right country and publishes exactly the canonical key set.
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.dhl.account.parcels import (
@@ -226,6 +227,34 @@ def test_announced_pickup_is_not_yet_ready():
         _at_packstation(zustellung={}, events=events), country="DE"
     )
     assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vsl. am nächsten Werktag in Filiale abholbereit",
+        "Die Sendung wurde in die Filiale umgeleitet.",
+    ],
+)
+def test_parcel_redirected_to_a_branch_is_not_out_for_delivery(text):
+    parcel = normalize_parcel(
+        _at_packstation(
+            zustellung={}, events=[*ON_THE_VAN, {"datum": "d", "status": text}]
+        ),
+        country="DE",
+    )
+    assert parcel["status"] == ParcelStatus.IN_TRANSIT
+
+
+def test_ready_for_pickup_wins_over_an_earlier_redirect():
+    raw = _at_packstation(
+        zustellung={}, events=[*ON_THE_VAN, {"datum": "d", "status": FILIALE_EVENT}]
+    )
+    raw["sendungsdetails"]["sendungsverlauf"]["kurzStatus"] = (
+        "Die Sendung wurde in die Filiale umgeleitet."
+    )
+    parcel = normalize_parcel(raw, country="DE")
+    assert parcel["status"] == ParcelStatus.AT_PICKUP_POINT
 
 
 def test_collected_packstation_parcel_is_delivered_and_keeps_its_pickup_point():

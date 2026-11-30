@@ -426,7 +426,10 @@ set while the parcel is still on the vehicle, which would report pickup too
 early. **A Filiale or Paketshop has no structured field**, so it is read from
 the text: a parcel still on rung 4 whose `status`, `kurzStatus` or newest event
 says "zur Abholung bereit" is `at_pickup_point` too. That wording comes from a
-third-party integration's fix, not from a parcel of ours. The coordinator
+third-party integration's fix, not from a parcel of ours. A rung-4 parcel
+whose text says it was redirected to a branch ("in die Filiale umgeleitet",
+"in Filiale abholbereit") is `in_transit`: it is no longer on the van, and not
+yet collectable. Those phrases are unconfirmed on a parcel of ours too. The coordinator
 still warns when a parcel stays at `out_for_delivery` for longer than
 `DHL_OUT_FOR_DELIVERY_STALL_HOURS`, the best available proxy for a pickup
 arrival worded differently. That threshold is wall clock, and deliberately

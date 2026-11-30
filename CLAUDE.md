@@ -101,7 +101,10 @@ match left those parcels on `out_for_delivery`. A Filiale/Paketshop has no
 structured field, so it falls back to the text "zur Abholung bereit" in
 `status`, `kurzStatus` or the newest event — third-party evidence, keep the
 structured check first. Whether the two Packstation fields
-already appear while the parcel is still on the vehicle is unverified.
+already appear while the parcel is still on the vehicle is unverified. The same
+three texts reading "in die Filiale umgeleitet" or "in Filiale abholbereit"
+put a rung-4 parcel back on `in_transit`; "zur Abholung bereit" wins. Match
+those phrases only, never a bare "Filiale".
 
 **Contested fields code both branches and warn — don't collapse them to one.**
 The delivered flag (`istZugestellt` else derive from the ladder, warn on
