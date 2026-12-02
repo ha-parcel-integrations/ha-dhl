@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Dernière mise à jour réussie"
       },
+      "next_update": {
+        "name": "Prochaine mise à jour prévue"
+      },
       "parcel": {
         "name": "Colis {barcode}"
       }

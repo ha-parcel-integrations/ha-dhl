@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Last successful update"
       },
+      "next_update": {
+        "name": "Next expected update"
+      },
       "parcel": {
         "name": "Parcel {barcode}"
       }

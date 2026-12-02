@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Cập nhật thành công gần nhất"
       },
+      "next_update": {
+        "name": "Lần cập nhật dự kiến tiếp theo"
+      },
       "parcel": {
         "name": "Kiện hàng {barcode}"
       }

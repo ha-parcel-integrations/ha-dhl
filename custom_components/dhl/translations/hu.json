@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Utolsó sikeres frissítés"
       },
+      "next_update": {
+        "name": "Következő várható frissítés"
+      },
       "parcel": {
         "name": "Csomag {barcode}"
       }
