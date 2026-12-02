@@ -100,6 +100,7 @@ account, no login, no postcode.
   Each tracked parcel costs one call per update, so the standard key covers
   about five parcels in transit at once (see [API Tracking](#api-tracking)).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -115,6 +116,7 @@ Or click the button below to open it directly in the Marketplace:
 ### Manual
 
 Copy `custom_components/dhl` into your `config/custom_components/` folder and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
