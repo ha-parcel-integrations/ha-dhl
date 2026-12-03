@@ -275,6 +275,9 @@
       "last_update": {
         "name": "An nuashonrú rathúil is déanaí"
       },
+      "next_update": {
+        "name": "An chéad nuashonrú eile a bhfuiltear ag súil leis"
+      },
       "parcel": {
         "name": "Pacáiste {barcode}"
       }

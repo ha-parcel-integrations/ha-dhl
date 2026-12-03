@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Ultima actualizare reușită"
       },
+      "next_update": {
+        "name": "Următoarea actualizare estimată"
+      },
       "parcel": {
         "name": "Colet {barcode}"
       }

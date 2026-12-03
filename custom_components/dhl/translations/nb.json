@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Siste vellykkede oppdatering"
       },
+      "next_update": {
+        "name": "Neste forventede oppdatering"
+      },
       "parcel": {
         "name": "Pakke {barcode}"
       }

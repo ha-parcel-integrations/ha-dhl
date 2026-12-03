@@ -275,6 +275,9 @@
       "last_update": {
         "name": "अंतिम सफल अपडेट"
       },
+      "next_update": {
+        "name": "अगला अपेक्षित अपडेट"
+      },
       "parcel": {
         "name": "पार्सल {barcode}"
       }

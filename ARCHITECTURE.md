@@ -582,6 +582,18 @@ Account-based, so it **never fully stops** — the next poll is what detects a n
 shipment. The API source reuses the same tiers but does stop once nothing is
 in flight (see *API source* above).
 
+### Next expected update diagnostic
+
+The per-config-entry timestamp sensor `next_update` has diagnostic entity
+category and estimates the next automatic update as the last successful
+retrieval plus the current coordinator interval. The existing `last_update`
+entity remains unchanged. An unknown estimate is distinct from a failed
+coordinator update (unavailable). `poll_paused` is true only when automatic
+polling is disabled or the coordinator has no update interval; the overnight
+quiet window is not a pause. The timestamp is an estimate, not the exact
+scheduler deadline, and consumers should allow for scheduling delays and
+backoff. Do not treat a forecast alone as proof of successful retrieval.
+
 ## Diagnostics
 
 **Redact leaves, never containers.** `TO_REDACT` deliberately excludes

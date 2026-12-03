@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Pēdējā veiksmīgā atjaunināšana"
       },
+      "next_update": {
+        "name": "Nākamais paredzamais atjauninājums"
+      },
       "parcel": {
         "name": "Paka {barcode}"
       }

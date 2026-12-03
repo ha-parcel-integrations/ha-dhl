@@ -275,6 +275,9 @@
       "last_update": {
         "name": "Pembaruan berhasil terakhir"
       },
+      "next_update": {
+        "name": "Pembaruan berikutnya yang diperkirakan"
+      },
       "parcel": {
         "name": "Paket {barcode}"
       }
