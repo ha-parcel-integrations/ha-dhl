@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Adiciona um atributo de histórico por encomenda com cada atualização de estado (data/hora, estado, texto original). Desativado por predefinição."
             }
+          },
+          "live_tracking": {
+            "name": "Seguimento em direto",
+            "data": {
+              "live_tracking": "Seguir o estafeta no mapa"
+            },
+            "data_description": {
+              "live_tracking": "No dia da entrega, mostra no mapa a carrinha da DHL que traz cada encomenda enquanto a DHL a segue em direto (um device tracker por encomenda; verificado a cada 2 minutos enquanto é mostrada uma carrinha). Desativado por predefinição: a posição da carrinha aproxima-se da sua morada."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Entregas"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Estafeta {barcode}"
       }
     },
     "sensor": {

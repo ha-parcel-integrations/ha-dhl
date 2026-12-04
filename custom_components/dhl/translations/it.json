@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Aggiunge a ogni pacco un attributo di cronologia con ogni aggiornamento di stato (data e ora, stato, testo originale). Disattivato per impostazione predefinita."
             }
+          },
+          "live_tracking": {
+            "name": "Tracciamento in tempo reale",
+            "data": {
+              "live_tracking": "Segui il corriere sulla mappa"
+            },
+            "data_description": {
+              "live_tracking": "Il giorno della consegna mostra sulla mappa il furgone DHL che porta ogni pacco, finché DHL lo traccia in tempo reale (un device tracker per pacco; controllo ogni 2 minuti finché è mostrato un furgone). Disattivato per impostazione predefinita: la posizione del furgone si avvicina al tuo indirizzo."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Consegne"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Corriere {barcode}"
       }
     },
     "sensor": {

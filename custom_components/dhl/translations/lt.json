@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Prideda kiekvienai siuntai istorijos atributą, kuriame išvardijamas kiekvienas būsenos atnaujinimas (laiko žyma, būsena, originalus tekstas). Pagal numatytuosius nustatymus išjungta."
             }
+          },
+          "live_tracking": {
+            "name": "Sekimas realiuoju laiku",
+            "data": {
+              "live_tracking": "Sekti kurjerį žemėlapyje"
+            },
+            "data_description": {
+              "live_tracking": "Pristatymo dieną žemėlapyje rodo DHL furgoną, vežantį kiekvieną siuntą, kol DHL jį seka realiuoju laiku (vienas device tracker kiekvienai siuntai; tikrinama kas 2 minutes, kol rodomas furgonas). Pagal numatytuosius nustatymus išjungta: furgono vieta priartėja prie jūsų adreso."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Pristatymai"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kurjeris {barcode}"
       }
     },
     "sensor": {

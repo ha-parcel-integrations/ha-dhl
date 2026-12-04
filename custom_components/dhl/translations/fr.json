@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Ajoute un attribut d'historique par colis répertoriant chaque mise à jour de statut (horodatage, statut, texte d'origine). Désactivé par défaut."
             }
+          },
+          "live_tracking": {
+            "name": "Suivi en direct",
+            "data": {
+              "live_tracking": "Suivre le livreur sur la carte"
+            },
+            "data_description": {
+              "live_tracking": "Le jour de la livraison, affiche sur la carte la camionnette DHL qui apporte chaque colis tant que DHL la suit en direct (un device tracker par colis ; vérification toutes les 2 minutes tant qu'une camionnette est affichée). Désactivé par défaut : la position de la camionnette s'approche de votre adresse."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Livraisons"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Livreur {barcode}"
       }
     },
     "sensor": {

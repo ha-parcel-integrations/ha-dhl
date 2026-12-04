@@ -64,6 +64,9 @@ class DHLApiClient:
         self._de_session = de_session
         self._pl_session = pl_session
         self._pl_device_id = pl_device_id
+        # Whether the last ``async_get_incoming`` enriched every inbox stub.
+        # A stub that failed is missing from that answer, not gone.
+        self.last_incoming_complete = True
 
     @property
     def pl_session(self):
@@ -102,6 +105,7 @@ class DHLApiClient:
         raw = sendungen if isinstance(sendungen, list) else []
         unarchived = select_active_elements(raw)
         enriched, stub_count, failed = await self._enrich_stubs(unarchived)
+        self.last_incoming_complete = not failed
         elements = [element for element in enriched if not is_not_found(element)]
         # Every stub that failed to enrich is still a stub, and a stub is
         # `is_not_found` by construction — so it sits inside the drop count.

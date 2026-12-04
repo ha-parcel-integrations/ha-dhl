@@ -121,7 +121,13 @@ whose `from`/`to` spelling is unseen — an ISO time is used as sent, a bare
 time only on the pair's own day, and the first use or an unreadable value
 warns once with the timeframe. The rest of `liveTracking` is never logged:
 its coordinates can place the van near the recipient. `raw.stops_away` is
-read from `countdownTextKey` (see ARCHITECTURE.md).
+read from `countdownTextKey` (see ARCHITECTURE.md). The van's own position
+(`tourCoords`, never `destinationCoords`) reaches a `device_tracker` only with
+the opt-in `live_tracking` option, through `coordinator.live` — never through
+events, logs or diagnostics. `normalize_parcel_de` strips both coordinate keys
+from `raw` for that reason (`raw` reaches sensor attributes and events); keep
+it that way. The tracker platform loads for German account entries only, and
+trackers are removed only after a complete poll (`live_complete`).
 
 **The out-for-delivery stall WARNING is on a wall clock, never a poll count.**
 `DHL_OUT_FOR_DELIVERY_STALL_HOURS` (48 h) is what separates a Filiale arrival
@@ -252,7 +258,14 @@ to code-based entries** — that is what pre-#14 automations rely on; don't
 `dhl.track_parcel` call is never wiped by an unrelated options edit.
 
 *Polling* — unconditional and status-driven, no user-facing interval, and the
-mid tier is **30 min** rather than the scaffold's 45. Account-based, so it never
+mid tier is **30 min** rather than the scaffold's 45. On top of the scaffold's
+tiers there is a **2-minute live tier** (`DHL_POLL_LIVE_INTERVAL_MINUTES`):
+while the opt-in `live_tracking` option is on and DHL shows a van
+(`coordinator.live` not empty), the account polls every 2 minutes (plus a
+per-install offset of under a minute, `live_poll_interval`) instead of
+the 15-minute hot tier, because the van's position is the point of the
+option and would otherwise only jump every 15 minutes. It ends with the
+delivery. Account-based, so it never
 fully stops. The `api` source reuses the tiers but does stop once nothing is in
 flight.
 

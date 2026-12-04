@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Cuireann sé aitreabúid staire le gach beartán ina liostaítear gach athrú stádais (stampa ama, stádas, buntéacs). Múchta de réir réamhshocraithe."
             }
+          },
+          "live_tracking": {
+            "name": "Rianú beo",
+            "data": {
+              "live_tracking": "Lean an tiománaí ar an léarscáil"
+            },
+            "data_description": {
+              "live_tracking": "Ar lá an tseachadta, taispeáin ar an léarscáil an veain DHL atá ag tabhairt gach beartán, fad is atá DHL á rianú beo (rianaire gléis amháin in aghaidh an bheartáin; seiceáil gach 2 nóiméad fad is a thaispeántar veain). As de réir réamhshocraithe: tagann suíomh na veaine gar do do sheoladh."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Seachadtaí"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Tiománaí {barcode}"
       }
     },
     "sensor": {

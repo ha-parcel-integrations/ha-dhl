@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Pievieno katrai pakai vēstures atribūtu, kas uzskaita katru statusa atjauninājumu (laika zīmogs, statuss, oriģinālais teksts). Pēc noklusējuma izslēgts."
             }
+          },
+          "live_tracking": {
+            "name": "Izsekošana reāllaikā",
+            "data": {
+              "live_tracking": "Sekot kurjeram kartē"
+            },
+            "data_description": {
+              "live_tracking": "Piegādes dienā kartē rāda DHL furgonu, kas ved katru sūtījumu, kamēr DHL to izseko reāllaikā (viens device tracker katram sūtījumam; pārbaude ik pēc 2 minūtēm, kamēr furgons tiek rādīts). Pēc noklusējuma izslēgts: furgona atrašanās vieta nonāk tuvu jūsu adresei."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Piegādes"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kurjers {barcode}"
       }
     },
     "sensor": {

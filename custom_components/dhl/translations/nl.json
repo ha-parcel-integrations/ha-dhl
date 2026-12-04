@@ -101,6 +101,15 @@
             "data_description": {
               "include_history": "Voegt per pakket een history-attribuut toe met elke statusupdate (tijdstip, status, originele tekst). Standaard uit."
             }
+          },
+          "live_tracking": {
+            "name": "Live volgen",
+            "data": {
+              "live_tracking": "De bezorger op de kaart volgen"
+            },
+            "data_description": {
+              "live_tracking": "Toon op de bezorgdag de DHL-bus die elk pakket brengt op de kaart zolang DHL hem live volgt (één device tracker per pakket; elke 2 minuten gecontroleerd zolang er een bus wordt getoond). Standaard uit: de positie van de bus komt in de buurt van je adres."
+            }
           }
         },
         "menu_options": {
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Bezorgingen"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Bezorger {barcode}"
       }
     },
     "sensor": {

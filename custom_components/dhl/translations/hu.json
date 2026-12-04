@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Minden csomaghoz hozzáad egy előzmény attribútumot, amely felsorolja az egyes állapotfrissítéseket (időbélyeg, állapot, eredeti szöveg). Alapértelmezés szerint kikapcsolva."
             }
+          },
+          "live_tracking": {
+            "name": "Élő követés",
+            "data": {
+              "live_tracking": "A futár követése a térképen"
+            },
+            "data_description": {
+              "live_tracking": "A kézbesítés napján megjeleníti a térképen az egyes csomagokat szállító DHL-furgont, amíg a DHL élőben követi (csomagonként egy device tracker; 2 percenként frissül, amíg furgon látható). Alapértelmezés szerint kikapcsolva: a furgon helyzete a címed közelébe kerül."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Kézbesítések"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Futár {barcode}"
       }
     },
     "sensor": {

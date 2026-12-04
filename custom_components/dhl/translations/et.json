@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Lisab igale pakile ajaloo atribuudi, mis loetleb iga staatuse muutuse (ajatempel, staatus, algne tekst). Vaikimisi väljas."
             }
+          },
+          "live_tracking": {
+            "name": "Reaalajas jälgimine",
+            "data": {
+              "live_tracking": "Jälgi kullerit kaardil"
+            },
+            "data_description": {
+              "live_tracking": "Kättetoimetamise päeval näitab kaardil iga pakki toovat DHL-i kaubikut, kuni DHL seda reaalajas jälgib (üks device tracker paki kohta; kontroll iga 2 minuti järel, kuni kaubikut näidatakse). Vaikimisi väljas: kaubiku asukoht jõuab teie aadressi lähedale."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Tarned"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kuller {barcode}"
       }
     },
     "sensor": {

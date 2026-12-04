@@ -3,10 +3,12 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.dhl import _platforms
 from custom_components.dhl.const import (
     CONF_ACCOUNT_SUBJECT,
     CONF_COUNTRY,
@@ -15,6 +17,7 @@ from custom_components.dhl.const import (
     CONF_SOURCE,
     CONF_TRACKING_CODE,
     DOMAIN,
+    PLATFORMS,
     SOURCE_TRACKING,
     TRACKING_STORAGE_KEY,
     DHLApiError,
@@ -74,6 +77,20 @@ async def test_setup_and_unload(hass):
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+def test_only_germanys_account_loads_the_live_trackers():
+    """No other entry has a live position, so none other loads the platform."""
+    de_account = MockConfigEntry(domain=DOMAIN, data={CONF_COUNTRY: "DE"})
+    legacy_account = MockConfigEntry(domain=DOMAIN, data={})
+    pl_account = MockConfigEntry(domain=DOMAIN, data={CONF_COUNTRY: "PL"})
+    tracking = MockConfigEntry(domain=DOMAIN, data={CONF_SOURCE: SOURCE_TRACKING})
+
+    assert Platform.DEVICE_TRACKER in _platforms(de_account)
+    assert Platform.DEVICE_TRACKER in _platforms(legacy_account)
+    assert _platforms(pl_account) == PLATFORMS
+    assert _platforms(tracking) == PLATFORMS
+    assert Platform.DEVICE_TRACKER not in PLATFORMS
 
 
 async def test_rejected_refresh_token_starts_reauth(hass):
