@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Menambahkan atribut riwayat per paket yang mencantumkan setiap pembaruan status (waktu, status, teks asli). Nonaktif secara default."
             }
+          },
+          "live_tracking": {
+            "name": "Pelacakan langsung",
+            "data": {
+              "live_tracking": "Ikuti kurir di peta"
+            },
+            "data_description": {
+              "live_tracking": "Pada hari pengiriman, tampilkan di peta van DHL yang membawa setiap paket selama DHL melacaknya secara langsung (satu device tracker per paket; diperiksa setiap 2 menit selama van ditampilkan). Nonaktif secara default: posisi van mendekati alamat Anda."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Pengiriman"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kurir {barcode}"
       }
     },
     "sensor": {

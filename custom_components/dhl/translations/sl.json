@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Vsakemu paketu doda atribut zgodovine s seznamom vsake posodobitve stanja (časovni žig, stanje, izvirno besedilo). Privzeto izklopljeno."
             }
+          },
+          "live_tracking": {
+            "name": "Sledenje v živo",
+            "data": {
+              "live_tracking": "Spremljaj dostavljavca na zemljevidu"
+            },
+            "data_description": {
+              "live_tracking": "Na dan dostave na zemljevidu prikaže kombi DHL, ki pripelje posamezen paket, dokler ga DHL sledi v živo (en device tracker na paket; preverjanje vsaki 2 minuti, dokler je kombi prikazan). Privzeto izklopljeno: položaj kombija se približa vašemu naslovu."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Dostave"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Dostavljavec {barcode}"
       }
     },
     "sensor": {

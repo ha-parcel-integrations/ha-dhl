@@ -26,6 +26,7 @@ from .const import (
     CONF_SOURCE,
     DEFAULT_COUNTRY,
     PLATFORMS,
+    PLATFORMS_DE_ACCOUNT,
     SOURCE_ACCOUNT,
     SOURCE_API,
     SOURCE_TRACKING,
@@ -170,7 +171,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DHLConfigEntry) -> bool:
     )
 
     try:
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        await hass.config_entries.async_forward_entry_setups(entry, _platforms(entry))
     except Exception:
         await session.close()
         raise
@@ -189,9 +190,19 @@ async def _async_tracking_options_updated(
     await entry.runtime_data.coordinator.async_request_refresh()
 
 
+def _platforms(entry: DHLConfigEntry) -> list:
+    """The platforms an entry loads: Germany's account adds the live trackers."""
+    if (
+        entry.data.get(CONF_SOURCE, SOURCE_ACCOUNT) == SOURCE_ACCOUNT
+        and entry.data.get(CONF_COUNTRY, DEFAULT_COUNTRY) == "DE"
+    ):
+        return PLATFORMS_DE_ACCOUNT
+    return PLATFORMS
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: DHLConfigEntry) -> bool:
     """Unload a DHL config entry."""
-    if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+    if await hass.config_entries.async_unload_platforms(entry, _platforms(entry)):
         if entry.data.get(CONF_SOURCE, SOURCE_ACCOUNT) == SOURCE_ACCOUNT:
             # The code-based sources reuse HA's shared session — nothing
             # owned to close. The account source opens its own cookie-jarred

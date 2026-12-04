@@ -26,12 +26,16 @@ from ..const import (
     CONF_COUNTRY,
     CONF_DHL_PL_COOKIES,
     CONF_INCLUDE_HISTORY,
+    CONF_LIVE_TRACKING,
     CONF_REFRESH_TOKEN,
     CONF_TRACKED_CODES,
     DEFAULT_INCLUDE_HISTORY,
+    DEFAULT_LIVE_TRACKING,
     DHL_OUT_FOR_DELIVERY_STALL_HOURS,
     DHL_POLL_HOT_INTERVAL_MINUTES,
     DHL_POLL_HOT_LEAD_HOURS,
+    DHL_POLL_LIVE_INTERVAL_MINUTES,
+    DHL_POLL_LIVE_STAGGER_SECONDS,
     DHL_POLL_MID_INTERVAL_MINUTES,
     DHL_POLL_QUIET_END_HOUR,
     DHL_POLL_QUIET_START_HOUR,
@@ -42,6 +46,7 @@ from ..const import (
 )
 from ..contents import ContentsStore, normalize_code
 from .client import DHLApiClient, DHLApiError, DHLAuthError
+from .countries.de import live_position_de
 from .countries.de.session import DHLDeSession
 from .parcels import (
     apply_delivered_filter,
@@ -53,6 +58,7 @@ from .parcels import (
 _LOGGER = logging.getLogger(__name__)
 
 _HOT_INTERVAL = timedelta(minutes=DHL_POLL_HOT_INTERVAL_MINUTES)
+_LIVE_INTERVAL = timedelta(minutes=DHL_POLL_LIVE_INTERVAL_MINUTES)
 _MID_INTERVAL = timedelta(minutes=DHL_POLL_MID_INTERVAL_MINUTES)
 _HOT_LEAD_TIME = timedelta(hours=DHL_POLL_HOT_LEAD_HOURS)
 _STALL_THRESHOLD = timedelta(hours=DHL_OUT_FOR_DELIVERY_STALL_HOURS)
@@ -96,6 +102,17 @@ def compute_poll_interval(entry_id: str, active_parcels: list[dict]) -> timedelt
     else:
         interval = _MID_INTERVAL
     return interval + _stagger(entry_id)
+
+
+def live_poll_interval(entry_id: str) -> timedelta:
+    """The live-tracking interval, with a per-install offset of a few seconds.
+
+    The minute-scale ``_stagger`` would stretch a 2-minute interval by up to
+    six minutes; seconds spread the installs without losing the van's motion.
+    """
+    return _LIVE_INTERVAL + timedelta(
+        seconds=hash(entry_id) % DHL_POLL_LIVE_STAGGER_SECONDS
+    )
 
 
 class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
@@ -168,6 +185,16 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         # Element count of the last poll's inbox, reported by diagnostics.
         # ``None`` before the first poll.
         self._last_element_count: int | None = None
+        # barcode -> where the van bringing it is (``live_position_de``), for
+        # the parcels out for delivery that DHL shows live. Empty unless the
+        # live-tracking option is on. Kept out of ``raw``, events and
+        # diagnostics: it places the van near the recipient.
+        self.live: dict[str, dict] = {}
+        # Whether the last poll listed every parcel: false when an inbox stub
+        # or a tracked code could not be fetched. A tracker missing from an
+        # incomplete ``live`` may still be valid, so it is not removed then.
+        self.live_complete = True
+        self._tracked_fetch_failed = False
 
     @property
     def de_session(self) -> DHLDeSession | None:
@@ -228,6 +255,7 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
                 _LOGGER.warning(
                     "DHL fetch failed for tracked code %s: %s", code, result
                 )
+                self._tracked_fetch_failed = True
                 continue
             if isinstance(result, BaseException):
                 raise result
@@ -366,6 +394,7 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
             else []
         )
         try:
+            self._tracked_fetch_failed = False
             elements.extend(await self._async_fetch_missing_tracked(missing))
         except DHLAuthError as err:
             raise ConfigEntryAuthFailed("DHL session expired") from err
@@ -433,11 +462,45 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
             if parcel.get("barcode")
         }
 
+        self.live = self._live_positions(country, incoming_elements, normalized)
+        self.live_complete = (
+            self._client.last_incoming_complete and not self._tracked_fetch_failed
+        )
+
         self.last_success_time = datetime.now(UTC)
         self.update_interval = compute_poll_interval(
             self.config_entry.entry_id, normalized_active
         )
+        if self.live:
+            self.update_interval = min(
+                self.update_interval, live_poll_interval(self.config_entry.entry_id)
+            )
         return normalized_active
+
+    def _live_positions(
+        self, country: str, elements: list[dict], parcels: list[dict]
+    ) -> dict[str, dict]:
+        """Van positions of the incoming parcels out for delivery, if followed."""
+        if country != "DE" or not self.config_entry.options.get(
+            CONF_LIVE_TRACKING, DEFAULT_LIVE_TRACKING
+        ):
+            return {}
+        out_for_delivery = {
+            parcel["barcode"]
+            for parcel in parcels
+            if parcel.get("barcode")
+            and parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+        }
+        positions: dict[str, dict] = {}
+        for element in elements:
+            barcode = element.get("id")
+            if (
+                isinstance(barcode, str)
+                and barcode in out_for_delivery
+                and (position := live_position_de(element))
+            ):
+                positions[barcode] = position
+        return positions
 
     def _fire_outgoing_change_events(self, parcels: list[dict]) -> None:
         """Fire status/delivered events for outgoing parcels.

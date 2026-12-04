@@ -230,6 +230,7 @@ sectioned form; a tracking hub and an API Tracking entry show a menu:
 | Outgoing parcels *(tracking hub and API Tracking)* | Tracking codes | — | Add or remove the tracking codes of parcels you sent. They are counted on the outgoing sensors, not the incoming ones. Entering a code here that is filed as incoming moves it. |
 | Settings | Filter by / amount (Delivered parcels) | last 7 days | How long delivered parcels stay visible on the delivered sensor. |
 | Settings | Include status history (Parcel history) | off | Adds a `history` attribute per parcel with each status update. |
+| Settings *(account hub, Germany)* | Follow the driver on the map (Live tracking) | off | A `device_tracker` per parcel out for delivery that shows the DHL van on the map — see [Live driver tracking](#live-driver-tracking-dhl-germany). |
 
 Polling isn't one of these settings. An account hub polls on a dynamic,
 status-driven schedule (quiet overnight window, faster when a parcel is out
@@ -257,6 +258,7 @@ Standard HA removal applies: **Settings → Devices & Services → DHL → ⋮ �
 | `sensor.dhl_<hub>_outgoing_delivered_parcels` | Recently delivered outgoing parcels (see the retention option) |
 | `calendar.dhl_<hub>_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
 | `sensor.dhl_<hub>_last_successful_update` | Diagnostic: when DHL was last polled successfully |
+| `device_tracker.dhl_<hub>_driver_<code>` | Only with **Follow the driver on the map** on: the DHL van bringing a parcel, while DHL tracks it live (Germany) |
 
 A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
@@ -276,8 +278,44 @@ triggers:
 ```
 
 - **DHL gives an exact number only near the end** ("Nur noch 2 Zustellstopps"). Further away it says "more than 10/20/…/50"; `stops_away` is then that number and `raw.stops_away_is_minimum` is `true`.
-- **Only when DHL unlocks live tracking.** DHL's website shows it once the recipient's postal code is entered, which this integration cannot send. A parcel looked up by number, or one in your account that is addressed to someone else, stays locked, and `stops_away` is then `null`. Whether DHL unlocks it for parcels addressed to the account holder has not been seen yet; the first stop count logs a warning asking you to confirm it.
-- **It is as fresh as the last poll.**
+- **Only when DHL unlocks live tracking.** DHL's website shows it once the recipient's postal code is entered, which this integration cannot send. A parcel looked up by number, or one in your account that is addressed to someone else, stays locked, and `stops_away` is then `null`. A parcel in your account addressed to you is unlocked on the delivery day.
+- **It is as fresh as the last poll** — every 2 minutes with **Follow the driver on the map** on, see below.
+
+### Live driver tracking (DHL Germany)
+
+Turn on **Follow the driver on the map** in the options of a German account hub,
+and each parcel that DHL tracks live on the delivery day gets a
+`device_tracker` for the van bringing it (for example
+`device_tracker.dhl_germany_abc123_driver_<code>`). It shows the van on Home
+Assistant's map; its attributes say which parcel it follows (`barcode`), the
+stops left before yours (`stops_remaining`, with `stops_remaining_is_minimum`
+for DHL's "more than N"), and whether yours is the next stop (`next_stop`).
+
+- **Off by default.** The van's position comes close to your address.
+- **Polls every 2 minutes while a van is shown**, instead of every 15; back to
+  the normal schedule once no parcel is tracked live.
+- **The tracker comes and goes with the delivery**: it appears when DHL shows
+  the van and is removed once the parcel is no longer out for delivery.
+- **Only the van.** DHL's live tracking also carries the coordinates of the
+  delivery address; they are not used, and neither set of coordinates appears
+  in the parcel sensors' `raw` attribute or in events.
+- **Stored in your history.** Like any tracker state, the van's position is
+  kept in Home Assistant's recorder history (and so in backups) for as long as
+  your recorder keeps history.
+- **One tracker per parcel.** Several parcels on the same van each get their
+  own tracker, at the same spot on the map.
+
+For a notification when the van is close, combine it with the
+[Proximity](https://www.home-assistant.io/integrations/proximity/) integration
+or a zone, or watch for any van whose next stop is yours:
+
+```yaml
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ integration_entities('dhl') | select('match', 'device_tracker\\.')
+         | select('is_state_attr', 'next_stop', true) | list | count > 0 }}
+```
 
 ### Next expected update
 

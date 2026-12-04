@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Lisää jokaiselle paketille historia-attribuutin, joka listaa jokaisen statuspäivityksen (aikaleima, status, alkuperäinen teksti). Oletuksena pois päältä."
             }
+          },
+          "live_tracking": {
+            "name": "Reaaliaikainen seuranta",
+            "data": {
+              "live_tracking": "Seuraa kuljettajaa kartalla"
+            },
+            "data_description": {
+              "live_tracking": "Toimituspäivänä näyttää kartalla kunkin paketin tuovan DHL-pakettiauton, kun DHL seuraa sitä reaaliajassa (yksi device tracker pakettia kohden; tarkistus 2 minuutin välein, kun auto näkyy). Oletuksena pois päältä: auton sijainti tulee lähelle osoitettasi."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Toimitukset"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kuljettaja {barcode}"
       }
     },
     "sensor": {

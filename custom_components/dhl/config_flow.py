@@ -63,6 +63,7 @@ from .const import (
     CONF_DHL_PL_PHONE,
     CONF_DIRECTION,
     CONF_INCLUDE_HISTORY,
+    CONF_LIVE_TRACKING,
     CONF_PARCELS,
     CONF_REFRESH_TOKEN,
     CONF_SOURCE,
@@ -73,6 +74,7 @@ from .const import (
     DEFAULT_DELIVERED_FILTER_AMOUNT,
     DEFAULT_DELIVERED_FILTER_TYPE,
     DEFAULT_INCLUDE_HISTORY,
+    DEFAULT_LIVE_TRACKING,
     DHL_DE_REDIRECT_URL_DOCS_URL,
     DHL_NL_REPO_URL,
     DHL_UNIFIED_VALIDATION_CODE,
@@ -714,6 +716,10 @@ class DHLOptionsFlowHandler(OptionsFlowWithReload):
         is_tracking = (
             self.config_entry.data.get(CONF_SOURCE, SOURCE_ACCOUNT) != SOURCE_ACCOUNT
         )
+        # Only Germany's account answer carries the van's live position.
+        offers_live_tracking = (
+            not is_tracking and self.config_entry.data.get(CONF_COUNTRY, "DE") == "DE"
+        )
         if user_input is not None:
             delivered = user_input["delivered"]
             history = user_input["history"]
@@ -732,6 +738,16 @@ class DHLOptionsFlowHandler(OptionsFlowWithReload):
                         self.config_entry.options.get(CONF_TRACKED_CODES, [])
                     )
                 }
+            if offers_live_tracking and CONF_LIVE_TRACKING in user_input:
+                carried[CONF_LIVE_TRACKING] = bool(
+                    user_input[CONF_LIVE_TRACKING][CONF_LIVE_TRACKING]
+                )
+            elif (
+                offers_live_tracking and CONF_LIVE_TRACKING in self.config_entry.options
+            ):
+                carried[CONF_LIVE_TRACKING] = bool(
+                    self.config_entry.options[CONF_LIVE_TRACKING]
+                )
             return self.async_create_entry(
                 title="",
                 data={
@@ -796,5 +812,23 @@ class DHLOptionsFlowHandler(OptionsFlowWithReload):
                 ),
             }
         )
+        if offers_live_tracking:
+            schema = schema.extend(
+                {
+                    vol.Optional(CONF_LIVE_TRACKING): section(
+                        vol.Schema(
+                            {
+                                vol.Required(
+                                    CONF_LIVE_TRACKING,
+                                    default=current.get(
+                                        CONF_LIVE_TRACKING, DEFAULT_LIVE_TRACKING
+                                    ),
+                                ): selector.BooleanSelector(),
+                            }
+                        ),
+                        {"collapsed": True},
+                    )
+                }
+            )
 
         return self.async_show_form(step_id=step_id, data_schema=schema)

@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Lägg till ett historikattribut per paket som listar varje statusuppdatering (tidsstämpel, status, originaltext). Avstängt som standard."
             }
+          },
+          "live_tracking": {
+            "name": "Livespårning",
+            "data": {
+              "live_tracking": "Följ föraren på kartan"
+            },
+            "data_description": {
+              "live_tracking": "På leveransdagen visas DHL-bilen som kommer med varje paket på kartan medan DHL spårar den live (en device tracker per paket; kontrolleras varannan minut medan en bil visas). Av som standard: bilens position kommer nära din adress."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Leveranser"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Förare {barcode}"
       }
     },
     "sensor": {

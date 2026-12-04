@@ -14,11 +14,14 @@ from custom_components.dhl.account.client import DHLApiClient
 from custom_components.dhl.account.coordinator import (
     DHLCoordinator,
     compute_poll_interval,
+    live_poll_interval,
 )
 from custom_components.dhl.account.countries.de.session import DHLDeSession
 from custom_components.dhl.const import (
+    CONF_COUNTRY,
     CONF_DELIVERED_FILTER_AMOUNT,
     CONF_DELIVERED_FILTER_TYPE,
+    CONF_LIVE_TRACKING,
     CONF_REFRESH_TOKEN,
     CONF_TRACKED_CODES,
     DHL_OUT_FOR_DELIVERY_STALL_HOURS,
@@ -68,6 +71,7 @@ def _client(elements=None, rate_limited: bool = False) -> AsyncMock:
     client = AsyncMock()
     client.async_get_incoming.return_value = (elements or [], rate_limited)
     client.async_get_by_number.return_value = None
+    client.last_incoming_complete = True
     return client
 
 
@@ -705,3 +709,122 @@ async def test_a_claimless_refresh_reaches_the_user_as_a_reauth_request(hass):
     # The rotated token must have been persisted on the way out, or the next
     # sign-in starts from a refresh token DHL has already invalidated.
     assert entry.data[CONF_REFRESH_TOKEN] == "rotated"
+
+
+# ---------------------------------------------------------------------------
+# live tracking: van positions
+# ---------------------------------------------------------------------------
+
+_LIVE = {
+    "state": "ok",
+    "countdownTextKey": "CD01",
+    "tourCoords": {"lat": 50.5, "lng": 6.25},
+}
+
+
+def _live_sample(code: str = ACTIVE_CODE, live_tracking: dict | None = None) -> dict:
+    raw = active_sample(code)
+    raw["sendungsdetails"]["liveTracking"] = dict(live_tracking or _LIVE)
+    return raw
+
+
+async def test_live_positions_only_with_the_option(hass):
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(hass, entry, _client([_live_sample()]))
+
+    await coordinator._async_update_data()
+
+    assert coordinator.live == {}
+    assert coordinator.update_interval > timedelta(minutes=2)
+
+
+async def test_live_positions_follow_the_van_and_poll_faster(hass):
+    entry = _entry(**{CONF_LIVE_TRACKING: True})
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(
+        hass,
+        entry,
+        _client(
+            [_live_sample(), in_transit_sample("OTHER0000001"), delivered_sample()]
+        ),
+    )
+
+    await coordinator._async_update_data()
+
+    assert coordinator.live == {
+        ACTIVE_CODE: {
+            "latitude": 50.5,
+            "longitude": 6.25,
+            "stops_away": 1,
+            "stops_away_is_minimum": False,
+        }
+    }
+    assert coordinator.update_interval == live_poll_interval(entry.entry_id)
+    assert coordinator.live_complete is True
+
+
+def test_live_poll_interval_is_staggered_by_seconds_only():
+    """The per-install offset spreads live polls without stretching them by minutes."""
+    intervals = {live_poll_interval(f"entry{n}") for n in range(50)}
+    assert len(intervals) > 1
+    assert all(
+        timedelta(minutes=2) <= interval < timedelta(minutes=3)
+        for interval in intervals
+    )
+
+
+async def test_live_incomplete_when_a_tracked_code_fails(hass):
+    entry = _entry(**{CONF_LIVE_TRACKING: True, CONF_TRACKED_CODES: ["TRACKED00001"]})
+    entry.add_to_hass(hass)
+    client = _client([_live_sample()])
+    client.async_get_by_number.side_effect = DHLApiError("boom")
+    coordinator = _coordinator(hass, entry, client)
+
+    await coordinator._async_update_data()
+
+    assert ACTIVE_CODE in coordinator.live
+    assert coordinator.live_complete is False
+
+    client.async_get_by_number.side_effect = None
+    await coordinator._async_update_data()
+
+    assert coordinator.live_complete is True
+
+
+async def test_live_incomplete_when_an_inbox_stub_failed(hass):
+    entry = _entry(**{CONF_LIVE_TRACKING: True})
+    entry.add_to_hass(hass)
+    client = _client([_live_sample()])
+    client.last_incoming_complete = False
+    coordinator = _coordinator(hass, entry, client)
+
+    await coordinator._async_update_data()
+
+    assert coordinator.live_complete is False
+
+
+async def test_live_positions_skip_parcels_not_out_for_delivery(hass):
+    entry = _entry(**{CONF_LIVE_TRACKING: True})
+    entry.add_to_hass(hass)
+    raw = in_transit_sample()
+    raw["sendungsdetails"]["liveTracking"] = dict(_LIVE)
+    coordinator = _coordinator(hass, entry, _client([raw]))
+
+    await coordinator._async_update_data()
+
+    assert coordinator.live == {}
+
+
+async def test_live_positions_are_germany_only(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DHL (PL)",
+        unique_id="PL:subject",
+        data={CONF_COUNTRY: "PL"},
+        options={CONF_LIVE_TRACKING: True},
+    )
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(hass, entry, _client([]))
+
+    assert coordinator._live_positions("PL", [_live_sample()], []) == {}

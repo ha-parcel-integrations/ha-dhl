@@ -925,6 +925,65 @@ def _stops_away(live_tracking: Any) -> tuple[int | None, bool]:
     return stops, minimum
 
 
+def live_position_de(raw: dict) -> dict | None:
+    """Where the van bringing this element is, if DHL's live tracking says so.
+
+    ``liveTracking.tourCoords`` is the van; ``destinationCoords`` (the
+    recipient) is left out on purpose. Only a ``state`` of ``ok`` with both
+    coordinates counts. Never logged: the position places the van near the
+    recipient.
+    """
+    details = raw.get("sendungsdetails")
+    live = details.get("liveTracking") if isinstance(details, dict) else None
+    if not isinstance(live, dict) or live.get("state") != "ok":
+        return None
+    coords = live.get("tourCoords")
+    if not isinstance(coords, dict):
+        return None
+    latitude, longitude = coords.get("lat"), coords.get("lng")
+    if not (
+        isinstance(latitude, (int, float))
+        and not isinstance(latitude, bool)
+        and isinstance(longitude, (int, float))
+        and not isinstance(longitude, bool)
+    ):
+        return None
+    stops_away, minimum = _stops_away(live)
+    return {
+        "latitude": float(latitude),
+        "longitude": float(longitude),
+        "stops_away": stops_away,
+        "stops_away_is_minimum": minimum,
+    }
+
+
+# The coordinates in ``liveTracking``: the van (``tourCoords``) and the
+# recipient (``destinationCoords``). Never published in ``raw`` — it reaches
+# sensor attributes and every parcel event, and so the recorder.
+_LIVE_COORDINATE_KEYS = ("tourCoords", "destinationCoords")
+
+
+def _without_live_coordinates(raw: dict) -> dict:
+    """Return ``raw`` without the live-tracking coordinates (copying only what changes)."""
+    details = raw.get("sendungsdetails")
+    live = details.get("liveTracking") if isinstance(details, dict) else None
+    if not isinstance(live, dict) or not any(
+        key in live for key in _LIVE_COORDINATE_KEYS
+    ):
+        return raw
+    return {
+        **raw,
+        "sendungsdetails": {
+            **details,
+            "liveTracking": {
+                key: value
+                for key, value in live.items()
+                if key not in _LIVE_COORDINATE_KEYS
+            },
+        },
+    }
+
+
 def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     """Return a carrier-agnostic parcel dict for one ``sendungen`` element.
 
@@ -1068,7 +1127,7 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         "dimensions": None,
         "history": history,
         "raw": {
-            **raw,
+            **_without_live_coordinates(raw),
             "stops_away": stops_away,
             "stops_away_is_minimum": stops_away_is_minimum,
         },
@@ -1081,6 +1140,7 @@ __all__ = [
     "find_element_by_id",
     "is_not_found",
     "is_outgoing_element",
+    "live_position_de",
     "map_parcel_status_de",
     "needs_enrichment",
     "normalize_parcel_de",

@@ -18,6 +18,7 @@ from custom_components.dhl.account.countries.de import (
     find_element_by_id,
     is_not_found,
     is_outgoing_element,
+    live_position_de,
     map_parcel_status_de,
     normalize_parcel_de,
     select_active_elements,
@@ -1029,3 +1030,80 @@ async def test_delivery_window_bare_date_day_is_germanys_not_home_assistants(has
     )
     parcel = normalize_parcel_de(raw)
     assert parcel["planned_to"] == "2026-11-11T23:59:59+01:00"
+
+
+# ---------------------------------------------------------------------------
+# live position of the van (live-tracking option)
+# ---------------------------------------------------------------------------
+
+
+def _live(**live_tracking) -> dict:
+    return element(ACTIVE_CODE, fortschritt=4, live_tracking=live_tracking)
+
+
+def test_live_position_reads_the_van_not_the_destination():
+    position = live_position_de(
+        _live(
+            state="ok",
+            countdownTextKey="CD20",
+            tourCoords={"lat": 50.5, "lng": 6.25},
+            destinationCoords={"lat": 50.6, "lng": 6.3},
+        )
+    )
+    assert position == {
+        "latitude": 50.5,
+        "longitude": 6.25,
+        "stops_away": 20,
+        "stops_away_is_minimum": True,
+    }
+
+
+def test_normalized_raw_carries_no_live_coordinates():
+    """The coordinates reach sensor attributes and every parcel event via ``raw``."""
+    raw = _live(
+        state="ok",
+        countdownTextKey="CD03",
+        tourCoords={"lat": 50.5, "lng": 6.25},
+        destinationCoords={"lat": 50.6, "lng": 6.3},
+    )
+
+    parcel = normalize_parcel_de(raw)
+
+    live = parcel["raw"]["sendungsdetails"]["liveTracking"]
+    assert live == {"state": "ok", "countdownTextKey": "CD03"}
+    # The coordinator still reads the van from the untouched element.
+    assert "tourCoords" in raw["sendungsdetails"]["liveTracking"]
+    assert live_position_de(raw) is not None
+
+
+def test_normalized_raw_without_live_tracking_is_unchanged():
+    raw = element(ACTIVE_CODE, fortschritt=3)
+    parcel = normalize_parcel_de(raw)
+    assert parcel["raw"]["sendungsdetails"] == raw["sendungsdetails"]
+
+
+def test_live_position_with_integer_coordinates_and_no_countdown():
+    position = live_position_de(_live(state="ok", tourCoords={"lat": 50, "lng": 6}))
+    assert position is not None
+    assert (position["latitude"], position["longitude"]) == (50.0, 6.0)
+    assert position["stops_away"] is None
+
+
+@pytest.mark.parametrize(
+    "live_tracking",
+    [
+        {"state": "off", "tourCoords": {"lat": 50.5, "lng": 6.25}},
+        {"state": "ok"},
+        {"state": "ok", "tourCoords": "50.5,6.25"},
+        {"state": "ok", "tourCoords": {"lat": 50.5}},
+        {"state": "ok", "tourCoords": {"lat": True, "lng": 6.25}},
+        {"state": "ok", "tourCoords": {"lat": "50.5", "lng": "6.25"}},
+    ],
+)
+def test_live_position_needs_an_ok_state_and_both_coordinates(live_tracking):
+    assert live_position_de(_live(**live_tracking)) is None
+
+
+def test_live_position_without_live_tracking():
+    assert live_position_de(element(ACTIVE_CODE, fortschritt=4)) is None
+    assert live_position_de({"id": ACTIVE_CODE, "sendungsdetails": "x"}) is None

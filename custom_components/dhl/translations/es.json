@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Añade un atributo de historial por paquete con cada actualización de estado (marca de tiempo, estado, texto original). Desactivado por defecto."
             }
+          },
+          "live_tracking": {
+            "name": "Seguimiento en directo",
+            "data": {
+              "live_tracking": "Seguir al repartidor en el mapa"
+            },
+            "data_description": {
+              "live_tracking": "El día de la entrega, muestra en el mapa la furgoneta de DHL que trae cada paquete mientras DHL la sigue en directo (un device tracker por paquete; se consulta cada 2 minutos mientras se muestra una furgoneta). Desactivado por defecto: la posición de la furgoneta se acerca a tu dirección."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Entregas"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Repartidor {barcode}"
       }
     },
     "sensor": {

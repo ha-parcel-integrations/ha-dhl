@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Pridá k zásielke atribút histórie so zoznamom všetkých zmien stavu (čas, stav, pôvodný text). Predvolene vypnuté."
             }
+          },
+          "live_tracking": {
+            "name": "Sledovanie naživo",
+            "data": {
+              "live_tracking": "Sledovať kuriéra na mape"
+            },
+            "data_description": {
+              "live_tracking": "V deň doručenia zobrazí na mape dodávku DHL, ktorá vezie jednotlivé zásielky, kým ju DHL sleduje naživo (jeden device tracker na zásielku; kontrola každé 2 minúty, kým je dodávka zobrazená). Predvolene vypnuté: poloha dodávky sa približuje k vašej adrese."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Doručenia"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kuriér {barcode}"
       }
     },
     "sensor": {

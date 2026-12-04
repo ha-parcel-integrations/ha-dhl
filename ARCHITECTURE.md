@@ -266,6 +266,7 @@ custom_components/dhl/
 ├── sensor.py              summary, per-parcel, outgoing and diagnostic sensors
 ├── button.py              refresh button
 ├── calendar.py            read-only deliveries calendar
+├── device_tracker.py      van tracker per parcel (live_tracking, Germany account only)
 ├── services.py            dhl.track_parcel / untrack_parcel / update_contents (every source)
 ├── device.py / device_trigger.py / diagnostics.py
 ├── account/
@@ -292,8 +293,11 @@ custom_components/dhl/
     └── parcels.py           normalize_parcel_unified, pick_shipment
 ```
 
-`PLATFORMS` is `[Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR]` for all
-three sources.
+`PLATFORMS` is `[Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR]` for
+every entry; a German account entry loads `PLATFORMS_DE_ACCOUNT`, which adds
+`Platform.DEVICE_TRACKER` (`__init__._platforms`). No other entry has a live
+position, so none other loads the tracker platform, and `device_tracker.py`
+reads `DHLCoordinator.live` directly.
 
 ## Authentication
 
@@ -462,8 +466,28 @@ this integration: the first read warns once, an unknown key warns once per key.
 Seen locked (`authorized: false`) on a by-number lookup and on an account
 parcel addressed to someone else at the account's address; the website unlocks
 it with the recipient's postal code, a request that needs browser-only bot
-cookies. Unlocked on an account parcel addressed to the account holder: not
-seen yet.
+cookies. Unlocked on an account parcel addressed to the account holder:
+**seen live** — `CD20` then `CD10`, matching the website's "Noch etwas mehr
+als 20 Zustellstopps", with `state: ok` and `tourCoords` moving between polls.
+
+**The van's position is opt-in (`live_tracking`).** `live_position_de()` reads
+`liveTracking.tourCoords` (never `destinationCoords`) for a parcel out for
+delivery with `state: ok`; the account coordinator keeps the result in
+`coordinator.live` (barcode → position), outside events, logs and
+diagnostics, and `device_tracker.py` makes one tracker per barcode.
+`normalize_parcel_de` drops both `tourCoords` and `destinationCoords` from the
+`raw` it publishes, because `raw` reaches the parcel sensors' attributes and
+every parcel event, whatever the option says. A tracker is removed once its
+parcel is no longer shown live, but only after a complete poll
+(`coordinator.live_complete`): a failed inbox enrichment or tracked-code fetch
+leaves a parcel out of `live` without it having left the van. While
+`coordinator.live` is not empty the poll interval drops to
+`DHL_POLL_LIVE_INTERVAL_MINUTES` (2) plus 0–59 s per install
+(`live_poll_interval`): at the 15-minute hot tier the van would only jump, and
+the minute-scale stagger would stretch the 2 minutes by up to six. Parcels
+on one van are not grouped into one tracker: DHL sends no van id, and whether
+equal `tourCoords` reliably mean one van is unconfirmed until a real van with
+several parcels has been seen.
 
 **`payload: confirmed`, 1.0.0.** A real account's populated `sendungen` elements
 have been observed on the wire, via both the account inbox and the by-number
@@ -576,6 +600,9 @@ Unconditional and status-driven — **no user-facing interval**.
 - a **15-minute hot tier** once any active parcel is `out_for_delivery`
   (immediately when `planned_from` is missing, otherwise from 1 h before it);
 - a **30-minute mid tier** otherwise;
+- a **2-minute live tier** (plus a per-install offset of under a minute) while
+  `live_tracking` is on and DHL shows a van (`coordinator.live`), on top of
+  whichever tier applies;
 - a small per-install stagger so installs don't poll in sync.
 
 Account-based, so it **never fully stops** — the next poll is what detects a new

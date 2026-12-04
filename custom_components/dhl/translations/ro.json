@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Adaugă istoricul actualizărilor de stare pentru fiecare colet."
             }
+          },
+          "live_tracking": {
+            "name": "Urmărire în timp real",
+            "data": {
+              "live_tracking": "Urmărește curierul pe hartă"
+            },
+            "data_description": {
+              "live_tracking": "În ziua livrării, afișează pe hartă duba DHL care aduce fiecare colet cât timp DHL o urmărește în timp real (un device tracker pentru fiecare colet; verificare la fiecare 2 minute cât timp este afișată o dubă). Dezactivat implicit: poziția dubei ajunge în apropierea adresei tale."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Livrări"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Curier {barcode}"
       }
     },
     "sensor": {

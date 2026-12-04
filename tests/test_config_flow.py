@@ -19,6 +19,7 @@ from custom_components.dhl.const import (
     CONF_DELIVERED_FILTER_TYPE,
     CONF_DIRECTION,
     CONF_INCLUDE_HISTORY,
+    CONF_LIVE_TRACKING,
     CONF_PARCELS,
     CONF_REFRESH_TOKEN,
     CONF_SOURCE,
@@ -375,6 +376,43 @@ async def test_options_flow_saves_and_reloads(hass):
     }
     # The reload must see the saved options, not the ones from before the form.
     assert seen == [result["data"]]
+
+
+async def test_options_flow_live_tracking_is_saved(hass):
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert CONF_LIVE_TRACKING in result["data_schema"].schema
+
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "delivered": {
+                    CONF_DELIVERED_FILTER_TYPE: "days",
+                    CONF_DELIVERED_FILTER_AMOUNT: 7,
+                },
+                "history": {CONF_INCLUDE_HISTORY: False},
+                CONF_LIVE_TRACKING: {CONF_LIVE_TRACKING: True},
+            },
+        )
+    assert result["data"][CONF_LIVE_TRACKING] is True
+
+    # A later save without the section keeps the choice.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "delivered": {
+                    CONF_DELIVERED_FILTER_TYPE: "days",
+                    CONF_DELIVERED_FILTER_AMOUNT: 7,
+                },
+                "history": {CONF_INCLUDE_HISTORY: False},
+            },
+        )
+    assert result["data"][CONF_LIVE_TRACKING] is True
 
 
 # ---------------------------------------------------------------------------

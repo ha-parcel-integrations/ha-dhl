@@ -106,6 +106,15 @@
             "data_description": {
               "include_history": "Thêm một thuộc tính lịch sử cho mỗi kiện hàng, liệt kê từng lần cập nhật trạng thái (thời gian, trạng thái, văn bản gốc). Mặc định tắt."
             }
+          },
+          "live_tracking": {
+            "name": "Theo dõi trực tiếp",
+            "data": {
+              "live_tracking": "Theo dõi tài xế trên bản đồ"
+            },
+            "data_description": {
+              "live_tracking": "Vào ngày giao hàng, hiển thị trên bản đồ xe tải DHL đang mang từng bưu kiện trong khi DHL theo dõi trực tiếp (mỗi bưu kiện một device tracker; kiểm tra mỗi 2 phút khi đang hiển thị xe). Tắt theo mặc định: vị trí của xe đến gần địa chỉ của bạn."
+            }
           }
         }
       },
@@ -242,6 +251,11 @@
     "calendar": {
       "deliveries": {
         "name": "Giao hàng"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Tài xế {barcode}"
       }
     },
     "sensor": {
