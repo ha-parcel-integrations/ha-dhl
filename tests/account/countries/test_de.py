@@ -1076,6 +1076,42 @@ def test_normalized_raw_carries_no_live_coordinates():
     assert live_position_de(raw) is not None
 
 
+def test_published_raw_has_no_other_position_and_no_token():
+    raw = _live(
+        state="reduced",
+        countdownTextKey="CD20",
+        distance=0.5,
+        vehicle={"lat": 52.3, "lng": 13.6},
+    )
+    raw["sendungsdetails"]["services"] = {
+        "statusbenachrichtigung": {"authenticationRequired": True},
+        "verfuegen": {"zsmShipmentToken": "eyJraWQiOiJ4In0..abc", "other": 1},
+    }
+
+    published = normalize_parcel_de(raw)["raw"]
+
+    assert published["sendungsdetails"]["liveTracking"] == {
+        "state": "reduced",
+        "countdownTextKey": "CD20",
+        "distance": 0.5,
+    }
+    assert published["sendungsdetails"]["services"] == {
+        "statusbenachrichtigung": {"authenticationRequired": True},
+        "verfuegen": {"other": 1},
+    }
+    assert "52.3" not in str(published)
+    assert "eyJraWQ" not in str(published)
+    # DHL's own answer is left as it came.
+    assert "zsmShipmentToken" in raw["sendungsdetails"]["services"]["verfuegen"]
+
+
+def test_published_raw_without_details_is_a_copy():
+    raw = {"id": ACTIVE_CODE, "sendungsdetails": "x"}
+    published = normalize_parcel_de(raw)["raw"]
+    assert published["sendungsdetails"] == "x"
+    assert published is not raw
+
+
 def test_normalized_raw_without_live_tracking_is_unchanged():
     raw = element(ACTIVE_CODE, fortschritt=3)
     parcel = normalize_parcel_de(raw)

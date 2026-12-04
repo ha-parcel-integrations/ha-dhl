@@ -124,9 +124,10 @@ its coordinates can place the van near the recipient. `raw.stops_away` is
 read from `countdownTextKey` (see ARCHITECTURE.md). The van's own position
 (`tourCoords`, never `destinationCoords`) reaches a `device_tracker` only with
 the opt-in `live_tracking` option, through `coordinator.live` — never through
-events, logs or diagnostics. `normalize_parcel_de` strips both coordinate keys
-from `raw` for that reason (`raw` reaches sensor attributes and events); keep
-it that way. The tracker platform loads for German account entries only, and
+events, logs or diagnostics. `normalize_parcel_de` publishes `raw` through
+`_published_raw`, which drops every live-tracking coordinate and
+`services.verfuegen.zsmShipmentToken` (`raw` reaches sensor attributes and
+events); keep it that way. The tracker platform loads for German account entries only, and
 trackers are removed only after a complete poll (`live_complete`).
 
 **The out-for-delivery stall WARNING is on a wall clock, never a poll count.**

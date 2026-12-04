@@ -957,31 +957,43 @@ def live_position_de(raw: dict) -> dict | None:
     }
 
 
-# The coordinates in ``liveTracking``: the van (``tourCoords``) and the
-# recipient (``destinationCoords``). Never published in ``raw`` — it reaches
-# sensor attributes and every parcel event, and so the recorder.
-_LIVE_COORDINATE_KEYS = ("tourCoords", "destinationCoords")
+def _is_coordinate(key: str, value: Any) -> bool:
+    return key.lower().endswith("coords") or (
+        isinstance(value, dict) and {"lat", "lng"} <= value.keys()
+    )
 
 
-def _without_live_coordinates(raw: dict) -> dict:
-    """Return ``raw`` without the live-tracking coordinates (copying only what changes)."""
+def _published_raw(raw: dict) -> dict:
+    """The element as it may be published: never a position or a token.
+
+    Live tracking holds the van's position and the destination's, which is
+    the recipient's address; `services.verfuegen.zsmShipmentToken` is what
+    DHL's "Sendung verfügen" accepts to change the delivery. Attributes and
+    event data (stored by the recorder) carry `raw`, so both are left out.
+    The input is never changed.
+    """
     details = raw.get("sendungsdetails")
-    live = details.get("liveTracking") if isinstance(details, dict) else None
-    if not isinstance(live, dict) or not any(
-        key in live for key in _LIVE_COORDINATE_KEYS
-    ):
-        return raw
-    return {
-        **raw,
-        "sendungsdetails": {
-            **details,
-            "liveTracking": {
+    if not isinstance(details, dict):
+        return dict(raw)
+    details = dict(details)
+    live_tracking = details.get("liveTracking")
+    if isinstance(live_tracking, dict):
+        details["liveTracking"] = {
+            key: value
+            for key, value in live_tracking.items()
+            if not _is_coordinate(key, value)
+        }
+    services = details.get("services")
+    if isinstance(services, dict) and isinstance(services.get("verfuegen"), dict):
+        details["services"] = {
+            **services,
+            "verfuegen": {
                 key: value
-                for key, value in live.items()
-                if key not in _LIVE_COORDINATE_KEYS
+                for key, value in services["verfuegen"].items()
+                if key != "zsmShipmentToken"
             },
-        },
-    }
+        }
+    return {**raw, "sendungsdetails": details}
 
 
 def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
@@ -1127,7 +1139,7 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         "dimensions": None,
         "history": history,
         "raw": {
-            **_without_live_coordinates(raw),
+            **_published_raw(raw),
             "stops_away": stops_away,
             "stops_away_is_minimum": stops_away_is_minimum,
         },

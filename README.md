@@ -298,7 +298,8 @@ for DHL's "more than N"), and whether yours is the next stop (`next_stop`).
   the van and is removed once the parcel is no longer out for delivery.
 - **Only the van.** DHL's live tracking also carries the coordinates of the
   delivery address; they are not used, and neither set of coordinates appears
-  in the parcel sensors' `raw` attribute or in events.
+  in the parcel sensors' `raw` attribute or in events. The token DHL's
+  "Sendung verfügen" accepts is left out of `raw` as well.
 - **Stored in your history.** Like any tracker state, the van's position is
   kept in Home Assistant's recorder history (and so in backups) for as long as
   your recorder keeps history.
