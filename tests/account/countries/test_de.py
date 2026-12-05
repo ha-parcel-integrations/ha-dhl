@@ -1159,7 +1159,8 @@ def test_live_position_without_live_tracking():
     ],
 )
 @pytest.mark.parametrize("direction", ["ABGEHEND", "ANKOMMEND"])
-def test_letter_follows_its_two_step_ladder(fortschritt, expected, direction):
+def test_letter_follows_its_two_step_ladder(freezer, fortschritt, expected, direction):
+    freezer.move_to("2026-12-03T12:00:00+01:00")
     parcel = normalize_parcel_de(
         letter_sample(fortschritt=fortschritt, sendungsrichtung=direction)
     )
@@ -1168,7 +1169,8 @@ def test_letter_follows_its_two_step_ladder(fortschritt, expected, direction):
     assert parcel["delivered_at"] is None
 
 
-def test_letter_at_its_top_rung_logs_nothing(caplog):
+def test_letter_at_its_top_rung_logs_nothing(freezer, caplog):
+    freezer.move_to("2026-12-03T12:00:00+01:00")
     normalize_parcel_de(letter_sample())
     assert caplog.text == ""
 
@@ -1213,3 +1215,52 @@ def test_letter_with_unreadable_maximal_is_not_a_letter():
     raw = letter_sample()
     raw["sendungsdetails"]["sendungsverlauf"]["maximalFortschritt"] = "x"
     assert is_tracked_letter_element(raw) is False
+
+
+def test_letter_is_delivered_two_days_after_going_into_delivery(freezer):
+    freezer.move_to("2026-12-03T23:59:59+01:00")
+    assert normalize_parcel_de(letter_sample())["status"] == (
+        ParcelStatus.OUT_FOR_DELIVERY
+    )
+
+    freezer.move_to("2026-12-04T00:00:00+01:00")
+    parcel = normalize_parcel_de(letter_sample())
+    assert parcel["status"] == ParcelStatus.DELIVERED
+    assert parcel["delivered"] is True
+    assert parcel["delivered_at"] == "2026-12-01T23:00:00+00:00"
+    assert parcel["planned_from"] is None
+
+
+def test_letter_in_transit_is_never_presumed_delivered(freezer):
+    freezer.move_to("2027-01-01T12:00:00+01:00")
+    parcel = normalize_parcel_de(letter_sample(fortschritt=1))
+    assert parcel["status"] == ParcelStatus.IN_TRANSIT
+
+
+def test_letter_delivery_day_falls_back_to_the_status_time(freezer):
+    raw = letter_sample()
+    verlauf = raw["sendungsdetails"]["sendungsverlauf"]
+    verlauf["status"] = "Ihre Sendung ist in der Zustellung."
+    verlauf["datumAktuellerStatus"] = "2026-12-02T06:10:00+01:00"
+    freezer.move_to("2026-12-03T12:00:00+01:00")
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.OUT_FOR_DELIVERY
+    freezer.move_to("2026-12-04T00:00:00+01:00")
+    assert normalize_parcel_de(raw)["delivered_at"] == "2026-12-01T23:00:00+00:00"
+
+
+def test_letter_with_an_impossible_text_date_uses_the_status_time(freezer):
+    raw = letter_sample()
+    verlauf = raw["sendungsdetails"]["sendungsverlauf"]
+    verlauf["status"] = "Ihre Sendung geht am 32.13.2026 in die Zustellung."
+    verlauf["datumAktuellerStatus"] = "2026-12-02T06:10:00+01:00"
+    freezer.move_to("2026-12-04T00:00:00+01:00")
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.DELIVERED
+
+
+def test_letter_without_any_date_stays_out_for_delivery(freezer):
+    raw = letter_sample()
+    raw["sendungsdetails"]["sendungsverlauf"]["status"] = "In der Zustellung."
+    freezer.move_to("2027-01-01T12:00:00+01:00")
+    parcel = normalize_parcel_de(raw)
+    assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+    assert parcel["delivered"] is False

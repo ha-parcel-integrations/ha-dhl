@@ -288,6 +288,10 @@ DHL_POLL_STAGGER_MINUTES = 7
 # arrival — the case the ladder cannot express — sits there for days.
 DHL_OUT_FOR_DELIVERY_STALL_HOURS = 48
 
+# DHL never scans a tracked letter's delivery (issue #53); this many days after
+# the day it went into delivery it is taken as delivered.
+DHL_LETTER_DELIVERED_AFTER_DAYS = 2
+
 # Per-parcel status history is opt-in and off by default, identical across the
 # suite.
 CONF_INCLUDE_HISTORY = "include_history"

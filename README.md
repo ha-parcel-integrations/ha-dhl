@@ -339,7 +339,7 @@ The `status` field is the carrier-agnostic enum shared by the whole integration 
 | `problem` | Not currently distinguishable — see Troubleshooting |
 | `unknown` | A progress value we have not mapped yet |
 
-A tracked letter (for example a Kompaktbrief with DataMatrix franking) has a shorter ladder in both directions: `registered`, `in_transit`, then `out_for_delivery` once it goes into delivery. DHL never confirms a letter's delivery, so it stays `out_for_delivery` until DHL archives it, and the log does not warn about it.
+A tracked letter (for example a Kompaktbrief with DataMatrix franking) has a shorter ladder in both directions: `registered`, `in_transit`, then `out_for_delivery` once it goes into delivery. DHL never confirms a letter's delivery, so a letter counts as `delivered` two days after the day it went into delivery, with that day as its delivery date.
 
 **Tracking codes — DHL Parcel gateway.** The event category behind a barcode maps as: `DATA_RECEIVED` → `registered`, `UNDERWAY` → `in_transit`, `IN_DELIVERY` → `out_for_delivery`, `PROBLEM` → `problem`, `DELIVERED` → `delivered`; a `RETURNED_TO_SHIPPER` event maps to `returning` regardless of category. `at_pickup_point` is not currently mapped on this backend. Anything else falls back to `unknown`.
 

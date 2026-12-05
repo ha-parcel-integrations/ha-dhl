@@ -130,16 +130,19 @@ events, logs or diagnostics. `normalize_parcel_de` publishes `raw` through
 events); keep it that way. The tracker platform loads for German account entries only, and
 trackers are removed only after a complete poll (`live_complete`).
 
-**A tracked letter has its own two-step ladder and never reaches delivered.**
+**A tracked letter has its own two-step ladder and is presumed delivered.**
 `briefSendung` or `eingeschraenkteVerfolgung` true *and* `maximalFortschritt`
 2 select `_LETTER_LADDER` (0 registered, 1 in transit, 2 out for delivery),
 for incoming and outgoing alike (issue #53, a real outgoing Kompaktbrief). Rung
 2 is "geht in die Zustellung": DHL never scans the delivery and
 `istZugestellt` stays false, so the top rung is not a delivery, the
 flag/ladder disagreement does not warn, and a letter is exempt from the
-stall WARNING. The maintainer chose to report what DHL says: the letter stays
-`out_for_delivery` until DHL archives it, with no inferred delivery. A letter
-flag on a 5-step ladder keeps the parcel path.
+stall WARNING. By the maintainer's choice a letter turns `delivered`
+`DHL_LETTER_DELIVERED_AFTER_DAYS` (2) Berlin days after the day it went into
+delivery, read from the "am DD.MM.YYYY in die Zustellung" text, else
+`datumAktuellerStatus` (the real letter had neither that nor event dates);
+`delivered_at` is the start of that day. No date at all: it stays out for
+delivery. A letter flag on a 5-step ladder keeps the parcel path.
 
 **The out-for-delivery stall WARNING is on a wall clock, never a poll count.**
 `DHL_OUT_FOR_DELIVERY_STALL_HOURS` (48 h) is what separates a Filiale arrival

@@ -180,6 +180,7 @@ def letter_sample(
             "bearbeitet und geht am 02.12.2026 in die Zustellung."
         ),
         ist_zugestellt=False,
+        datum_aktueller_status=None,
         sendungsname="Jane Doe",
         sendungsrichtung=sendungsrichtung,
         retoure=False,

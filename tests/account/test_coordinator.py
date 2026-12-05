@@ -256,8 +256,9 @@ async def test_stalled_out_for_delivery_warns_once_past_the_threshold(hass, capl
     assert caplog.text.lower().count("stayed 'out for delivery'") == 1
 
 
-async def test_letter_out_for_delivery_never_warns_as_stalled(hass, caplog):
+async def test_letter_out_for_delivery_never_warns_as_stalled(hass, caplog, freezer):
     """A tracked letter ends on out for delivery (issue #53)."""
+    freezer.move_to("2026-12-03T12:00:00+01:00")
     entry = _entry()
     entry.add_to_hass(hass)
     client = _client([letter_sample(sendungsrichtung="ANKOMMEND")])

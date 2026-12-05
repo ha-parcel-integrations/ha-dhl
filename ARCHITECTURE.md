@@ -449,10 +449,15 @@ reads "geht in die Zustellung". DHL never scans the letter's delivery, and
 `istZugestellt` stayed false after it had arrived, so `_LETTER_LADDER` maps
 0 → `registered`, 1 → `in_transit`, 2 → `out_for_delivery`, in both
 directions. Its top rung is not taken as delivered, so the flag/ladder
-disagreement does not warn; `istZugestellt` true would still deliver it. The
-letter stays `out_for_delivery` until DHL archives it, by choice: inferring a
-delivery after some days would be a guess. The stall WARNING skips letters,
-since this is their normal end. A letter flag with a 5-step ladder keeps the
+disagreement does not warn; `istZugestellt` true would still deliver it.
+Because nothing else ever ends it, a letter is presumed `delivered`
+`DHL_LETTER_DELIVERED_AFTER_DAYS` (2) days after the start of the Berlin day it
+went into delivery — the maintainer's choice, after the reporter's letter
+arrived while DHL still showed it on its way. That day comes from the
+"am DD.MM.YYYY in die Zustellung" text, else `datumAktuellerStatus`; the real
+letter carried neither `datumAktuellerStatus` nor event dates. `delivered_at`
+is the start of that day. A letter with no date stays out for delivery. The
+stall WARNING skips letters, since this is their normal wait. A letter flag with a 5-step ladder keeps the
 parcel mapping. `produktName` ("Kompaktbrief") is the postage product, not
 the contents, and stays in `raw`.
 

@@ -12,7 +12,7 @@ equivalent — see :mod:`.session`.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 import html
 import logging
 import re
@@ -21,6 +21,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import aiohttp
+from homeassistant.util import dt as dt_util
 
 from ....const import (
     DHL_DE_ARCHIVED_MARKER,
@@ -29,6 +30,7 @@ from ....const import (
     DHL_DE_REQUEST_TIMEOUT_SECONDS,
     DHL_DE_TRACKING_HEADERS,
     DHL_DE_TRACKING_URL,
+    DHL_LETTER_DELIVERED_AFTER_DAYS,
     HISTORY_MAX_EVENTS,
     NEW_ISSUE_URL,
     DHLApiError,
@@ -370,6 +372,41 @@ def is_tracked_letter_element(raw: Any) -> bool:
     verlauf = details.get("sendungsverlauf")
     maximal = verlauf.get("maximalFortschritt") if isinstance(verlauf, dict) else None
     return _is_tracked_letter(details, maximal)
+
+
+_LETTER_DELIVERY_DAY_RE = re.compile(
+    r"am (\d{1,2})\.(\d{1,2})\.(\d{4}) in die Zustellung", re.IGNORECASE
+)
+
+
+def _letter_delivery_day(verlauf: dict) -> date | None:
+    """The Berlin day a letter went into delivery: from DHL's text, else its status time."""
+    text = verlauf.get("status")
+    if isinstance(text, str) and (match := _LETTER_DELIVERY_DAY_RE.search(text)):
+        day, month, year = (int(part) for part in match.groups())
+        try:
+            return date(year, month, day)
+        except ValueError:
+            pass
+    parsed = _parse_de_timestamp(verlauf.get("datumAktuellerStatus"))
+    if parsed is None:
+        return None
+    return datetime.fromisoformat(parsed).astimezone(_BERLIN).date()
+
+
+def _letter_presumed_delivered_at(verlauf: dict) -> str | None:
+    """When a letter out for delivery has been out long enough to count as delivered.
+
+    Returns the start of its delivery day (UTC ISO) once
+    ``DHL_LETTER_DELIVERED_AFTER_DAYS`` have passed since then, else None.
+    """
+    day = _letter_delivery_day(verlauf)
+    if day is None:
+        return None
+    start = datetime.combine(day, time.min, tzinfo=_BERLIN)
+    if dt_util.utcnow() < start + timedelta(days=DHL_LETTER_DELIVERED_AFTER_DAYS):
+        return None
+    return start.astimezone(UTC).isoformat()
 
 
 def map_letter_status_de(fortschritt: Any) -> ParcelStatus:
@@ -1146,12 +1183,21 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     if (bool(retoure) or bool(ruecksendung)) and not is_outgoing:
         status = ParcelStatus.RETURNING
 
+    presumed_delivered_at = None
+    if is_letter and status is ParcelStatus.OUT_FOR_DELIVERY:
+        presumed_delivered_at = _letter_presumed_delivered_at(verlauf)
+        if presumed_delivered_at is not None:
+            status = ParcelStatus.DELIVERED
+
     # A return that DHL reports finished is back at the sender.
     delivered = status is ParcelStatus.DELIVERED or (
         status is ParcelStatus.RETURNING and journey_over
     )
     delivered_at = (
-        _parse_de_timestamp(verlauf.get("datumAktuellerStatus")) if delivered else None
+        presumed_delivered_at
+        or _parse_de_timestamp(verlauf.get("datumAktuellerStatus"))
+        if delivered
+        else None
     )
     planned_from, planned_to = planned_for_status(status, planned_from, planned_to)
     pickup = is_pickup(
