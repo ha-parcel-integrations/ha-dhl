@@ -442,6 +442,20 @@ interval every ordinary parcel on the van tripped it (issue #27 — four at
 once). The clock starts when the entry first sees the parcel out for
 delivery, so a restart gives it the benefit of the doubt.
 
+**A tracked letter runs a two-step ladder.** A Kompaktbrief with DataMatrix
+franking (issue #53, a real outgoing letter) carries `briefSendung` and
+`eingeschraenkteVerfolgung` true with `maximalFortschritt` 2, and its top rung
+reads "geht in die Zustellung". DHL never scans the letter's delivery, and
+`istZugestellt` stayed false after it had arrived, so `_LETTER_LADDER` maps
+0 → `registered`, 1 → `in_transit`, 2 → `out_for_delivery`, in both
+directions. Its top rung is not taken as delivered, so the flag/ladder
+disagreement does not warn; `istZugestellt` true would still deliver it. The
+letter stays `out_for_delivery` until DHL archives it, by choice: inferring a
+delivery after some days would be a guess. The stall WARNING skips letters,
+since this is their normal end. A letter flag with a 5-step ladder keeps the
+parcel mapping. `produktName` ("Kompaktbrief") is the postage product, not
+the contents, and stays in `raw`.
+
 `pickup_point` is read from the anchor text of the latest event's status
 (`<a …>Packstation 216, …</a>`) — the link text is language-independent, the
 sentence around it is not. If it does not parse it stays `None`.
@@ -564,7 +578,8 @@ same way, on the raw payload rather than the normalized one.
 feeding `DHLOutgoingParcelsSensor` / `DHLOutgoingDeliveredSensor`. There are no
 per-parcel outgoing sensors, matching ha-dhl-nl's summary-only pattern.
 
-**`status` starts as `UNKNOWN` for every outgoing parcel** (one-shot
+**`status` starts as `UNKNOWN` for every outgoing parcel except a tracked
+letter** (one-shot
 `_warn_outgoing_status_unconfirmed_once`): the ladder was calibrated purely
 against incoming reconstruction sources, so applying it to an outgoing
 element would be a guess. For outgoing parcels the `retoure` / `ruecksendung`

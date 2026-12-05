@@ -162,3 +162,35 @@ def stub_sample(code: str = ACTIVE_CODE) -> dict:
         "sendungsinfo": {"sendungsliste": "AKTUELL"},
         "sendungsdetails": {"istZugestellt": False},
     }
+
+
+def letter_sample(
+    code: str = ACTIVE_CODE,
+    *,
+    fortschritt: int = 2,
+    sendungsrichtung: str = "ABGEHEND",
+) -> dict:
+    """A tracked Kompaktbrief as reported live (issue #53): a two-step ladder."""
+    built = element(
+        code,
+        fortschritt=fortschritt,
+        maximal_fortschritt=2,
+        status_text=(
+            "Ihre Sendung wurde am 02.12.2026 in unserem Logistikzentrum "
+            "bearbeitet und geht am 02.12.2026 in die Zustellung."
+        ),
+        ist_zugestellt=False,
+        sendungsname="Jane Doe",
+        sendungsrichtung=sendungsrichtung,
+        retoure=False,
+        ruecksendung=False,
+    )
+    built["sendungsdetails"].update(
+        {
+            "produktName": "Kompaktbrief",
+            "briefSendung": True,
+            "hasCensoredInformation": False,
+            "eingeschraenkteVerfolgung": True,
+        }
+    )
+    return built

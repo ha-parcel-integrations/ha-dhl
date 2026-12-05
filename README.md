@@ -262,7 +262,7 @@ Standard HA removal applies: **Settings → Devices & Services → DHL → ⋮ �
 
 A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
-Outgoing parcels are shipments DHL reports as sent *by* your account rather than to it — DHL exposes this as a `sendungsrichtung` field (`ANKOMMEND`/`EINGEHEND` incoming, `ABGEHEND` outgoing) on the same account-inbox listing incoming parcels come from, no separate endpoint. Their canonical `status` always reports `unknown`: the 0-5 progress ladder below was only ever confirmed against incoming shipments, so guessing what it means for an outgoing one isn't done — the raw DHL status text is still available as `raw_status`.
+Outgoing parcels are shipments DHL reports as sent *by* your account rather than to it — DHL exposes this as a `sendungsrichtung` field (`ANKOMMEND`/`EINGEHEND` incoming, `ABGEHEND` outgoing) on the same account-inbox listing incoming parcels come from, no separate endpoint. Their canonical `status` always reports `unknown`: the 0-5 progress ladder below was only ever confirmed against incoming shipments, so guessing what it means for an outgoing one isn't done — the raw DHL status text is still available as `raw_status`. A tracked letter is the exception, see below.
 
 On a tracking hub DHL's tracking data cannot tell a parcel you sent from one you receive, so you choose: a code filed under **Outgoing parcels** is counted on the outgoing sensors and fires the outgoing events, with its normal status.
 
@@ -338,6 +338,8 @@ The `status` field is the carrier-agnostic enum shared by the whole integration 
 | `returning` | DHL reports the shipment as a return |
 | `problem` | Not currently distinguishable — see Troubleshooting |
 | `unknown` | A progress value we have not mapped yet |
+
+A tracked letter (for example a Kompaktbrief with DataMatrix franking) has a shorter ladder in both directions: `registered`, `in_transit`, then `out_for_delivery` once it goes into delivery. DHL never confirms a letter's delivery, so it stays `out_for_delivery` until DHL archives it, and the log does not warn about it.
 
 **Tracking codes — DHL Parcel gateway.** The event category behind a barcode maps as: `DATA_RECEIVED` → `registered`, `UNDERWAY` → `in_transit`, `IN_DELIVERY` → `out_for_delivery`, `PROBLEM` → `problem`, `DELIVERED` → `delivered`; a `RETURNED_TO_SHIPPER` event maps to `returning` regardless of category. `at_pickup_point` is not currently mapped on this backend. Anything else falls back to `unknown`.
 

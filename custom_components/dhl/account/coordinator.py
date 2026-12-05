@@ -46,7 +46,7 @@ from ..const import (
 )
 from ..contents import ContentsStore, normalize_code
 from .client import DHLApiClient, DHLApiError, DHLAuthError
-from .countries.de import live_position_de
+from .countries.de import is_tracked_letter_element, live_position_de
 from .countries.de.session import DHLDeSession
 from .parcels import (
     apply_delivered_filter,
@@ -308,6 +308,9 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
             if not barcode:
                 continue
             if parcel["status"] != ParcelStatus.OUT_FOR_DELIVERY:
+                continue
+            # A tracked letter ends on out for delivery; it never moves on.
+            if is_tracked_letter_element(parcel.get("raw")):
                 continue
             seen.add(barcode)
             since = self._out_for_delivery_since.setdefault(barcode, now)

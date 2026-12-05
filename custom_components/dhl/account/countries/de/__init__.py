@@ -339,6 +339,52 @@ def map_parcel_status_de(fortschritt: Any, maximal_fortschritt: Any) -> ParcelSt
     return ParcelStatus.UNKNOWN
 
 
+# A tracked letter (Kompaktbrief with DataMatrix franking) runs a two-step
+# ladder that ends at "geht in die Zustellung": DHL never scans its delivery,
+# so the top rung is out for delivery and istZugestellt stays false for good
+# (issue #53).
+_LETTER_LADDER: dict[int, ParcelStatus] = {
+    0: ParcelStatus.REGISTERED,
+    1: ParcelStatus.IN_TRANSIT,
+    2: ParcelStatus.OUT_FOR_DELIVERY,
+}
+_LETTER_MAXIMAL_FORTSCHRITT = 2
+
+
+def _is_tracked_letter(details: dict, maximal_fortschritt: Any) -> bool:
+    if details.get("briefSendung") is not True and (
+        details.get("eingeschraenkteVerfolgung") is not True
+    ):
+        return False
+    try:
+        return int(maximal_fortschritt) == _LETTER_MAXIMAL_FORTSCHRITT
+    except (TypeError, ValueError):
+        return False
+
+
+def is_tracked_letter_element(raw: Any) -> bool:
+    """Whether a ``sendungen[]`` element (or a parcel's ``raw``) is a tracked letter."""
+    details = raw.get("sendungsdetails") if isinstance(raw, dict) else None
+    if not isinstance(details, dict):
+        return False
+    verlauf = details.get("sendungsverlauf")
+    maximal = verlauf.get("maximalFortschritt") if isinstance(verlauf, dict) else None
+    return _is_tracked_letter(details, maximal)
+
+
+def map_letter_status_de(fortschritt: Any) -> ParcelStatus:
+    """Map a tracked letter's ``fortschritt`` on its two-step ladder."""
+    try:
+        value = int(fortschritt)
+    except (TypeError, ValueError):
+        return ParcelStatus.UNKNOWN
+    mapped = _LETTER_LADDER.get(value)
+    if mapped is None:
+        _warn_unmapped_fortschritt(value, _LETTER_MAXIMAL_FORTSCHRITT)
+        return ParcelStatus.UNKNOWN
+    return mapped
+
+
 # ---------------------------------------------------------------------------
 # Payload mapping
 # ---------------------------------------------------------------------------
@@ -390,6 +436,13 @@ _KNOWN_SENDUNGSDETAILS_KEYS = {
     # no pickup point, so the structured `zustellung` checks stay the only
     # source for one.
     "psDirectAddressSmallParcel",
+    # Reported live on a tracked letter (issue #53). `briefSendung` and
+    # `eingeschraenkteVerfolgung` select the letter ladder; `produktName` is
+    # the postage product ("Kompaktbrief"), not what is inside.
+    "produktName",
+    "briefSendung",
+    "hasCensoredInformation",
+    "eingeschraenkteVerfolgung",
 }
 
 _INCOMING_SENDUNGSRICHTUNG_VALUES = {"ANKOMMEND", "EINGEHEND"}
@@ -1032,7 +1085,10 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     if raw_status is None:
         raw_status = kurz_status
 
-    if is_outgoing:
+    is_letter = _is_tracked_letter(details, maximal_fortschritt)
+    if is_letter:
+        status = map_letter_status_de(fortschritt)
+    elif is_outgoing:
         _warn_outgoing_status_unconfirmed_once()
         status = ParcelStatus.UNKNOWN
     else:
@@ -1041,10 +1097,12 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     # Contested: two sources read istZugestellt, one derives from the
     # ladder. Read the flag when present, else derive; warn once per parcel
     # if they ever disagree. The flag decides the status, so delivered
-    # follows the status below.
+    # follows the status below. A letter's top rung is not a delivery.
     delivered_flag = details.get("istZugestellt")
     try:
-        derived_delivered = int(fortschritt) >= int(maximal_fortschritt or 5)  # type: ignore[arg-type]  # None raises TypeError, handled below
+        derived_delivered = not is_letter and int(fortschritt) >= int(  # type: ignore[arg-type]  # None raises TypeError, handled below
+            maximal_fortschritt or 5
+        )
     except (TypeError, ValueError):
         derived_delivered = status is ParcelStatus.DELIVERED
     if isinstance(delivered_flag, bool):
@@ -1152,7 +1210,9 @@ __all__ = [
     "find_element_by_id",
     "is_not_found",
     "is_outgoing_element",
+    "is_tracked_letter_element",
     "live_position_de",
+    "map_letter_status_de",
     "map_parcel_status_de",
     "needs_enrichment",
     "normalize_parcel_de",

@@ -18,6 +18,7 @@ from custom_components.dhl.account.countries.de import (
     find_element_by_id,
     is_not_found,
     is_outgoing_element,
+    is_tracked_letter_element,
     live_position_de,
     map_parcel_status_de,
     normalize_parcel_de,
@@ -36,6 +37,7 @@ from tests.payloads import (
     delivered_sample,
     element,
     event,
+    letter_sample,
     not_found_sample,
 )
 
@@ -1143,3 +1145,71 @@ def test_live_position_needs_an_ok_state_and_both_coordinates(live_tracking):
 def test_live_position_without_live_tracking():
     assert live_position_de(element(ACTIVE_CODE, fortschritt=4)) is None
     assert live_position_de({"id": ACTIVE_CODE, "sendungsdetails": "x"}) is None
+
+
+# --- tracked letters (issue #53) ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("fortschritt", "expected"),
+    [
+        (0, ParcelStatus.REGISTERED),
+        (1, ParcelStatus.IN_TRANSIT),
+        (2, ParcelStatus.OUT_FOR_DELIVERY),
+    ],
+)
+@pytest.mark.parametrize("direction", ["ABGEHEND", "ANKOMMEND"])
+def test_letter_follows_its_two_step_ladder(fortschritt, expected, direction):
+    parcel = normalize_parcel_de(
+        letter_sample(fortschritt=fortschritt, sendungsrichtung=direction)
+    )
+    assert parcel["status"] == expected
+    assert parcel["delivered"] is False
+    assert parcel["delivered_at"] is None
+
+
+def test_letter_at_its_top_rung_logs_nothing(caplog):
+    normalize_parcel_de(letter_sample())
+    assert caplog.text == ""
+
+
+def test_letter_delivered_flag_still_wins():
+    raw = letter_sample()
+    raw["sendungsdetails"]["istZugestellt"] = True
+    parcel = normalize_parcel_de(raw)
+    assert parcel["status"] == ParcelStatus.DELIVERED
+    assert parcel["delivered"] is True
+
+
+def test_letter_unmapped_rung_is_unknown_and_warns(caplog):
+    parcel = normalize_parcel_de(letter_sample(fortschritt=3))
+    assert parcel["status"] == ParcelStatus.UNKNOWN
+    assert "fortschritt=3" in caplog.text
+
+
+def test_letter_flag_without_the_short_ladder_uses_the_parcel_ladder():
+    raw = element(ACTIVE_CODE, fortschritt=4, ist_zugestellt=False)
+    raw["sendungsdetails"]["briefSendung"] = True
+    assert is_tracked_letter_element(raw) is False
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.OUT_FOR_DELIVERY
+
+
+def test_letter_needs_a_letter_flag():
+    raw = letter_sample()
+    raw["sendungsdetails"]["briefSendung"] = False
+    raw["sendungsdetails"]["eingeschraenkteVerfolgung"] = False
+    assert is_tracked_letter_element(raw) is False
+    assert is_tracked_letter_element(None) is False
+    assert is_tracked_letter_element({"sendungsdetails": None}) is False
+
+
+def test_letter_with_unreadable_fortschritt_is_unknown():
+    raw = letter_sample()
+    raw["sendungsdetails"]["sendungsverlauf"]["fortschritt"] = None
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.UNKNOWN
+
+
+def test_letter_with_unreadable_maximal_is_not_a_letter():
+    raw = letter_sample()
+    raw["sendungsdetails"]["sendungsverlauf"]["maximalFortschritt"] = "x"
+    assert is_tracked_letter_element(raw) is False

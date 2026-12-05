@@ -130,6 +130,17 @@ events, logs or diagnostics. `normalize_parcel_de` publishes `raw` through
 events); keep it that way. The tracker platform loads for German account entries only, and
 trackers are removed only after a complete poll (`live_complete`).
 
+**A tracked letter has its own two-step ladder and never reaches delivered.**
+`briefSendung` or `eingeschraenkteVerfolgung` true *and* `maximalFortschritt`
+2 select `_LETTER_LADDER` (0 registered, 1 in transit, 2 out for delivery),
+for incoming and outgoing alike (issue #53, a real outgoing Kompaktbrief). Rung
+2 is "geht in die Zustellung": DHL never scans the delivery and
+`istZugestellt` stays false, so the top rung is not a delivery, the
+flag/ladder disagreement does not warn, and a letter is exempt from the
+stall WARNING. The maintainer chose to report what DHL says: the letter stays
+`out_for_delivery` until DHL archives it, with no inferred delivery. A letter
+flag on a 5-step ladder keeps the parcel path.
+
 **The out-for-delivery stall WARNING is on a wall clock, never a poll count.**
 `DHL_OUT_FOR_DELIVERY_STALL_HOURS` (48 h) is what separates a Filiale arrival
 the ladder cannot express from a parcel that is simply still on the van. The
@@ -139,7 +150,7 @@ back toward a poll count or a same-day threshold.
 
 **Outgoing keys delivery detection differently from incoming — on purpose.**
 An outgoing parcel's `status` starts `UNKNOWN` (the ladder was calibrated
-against incoming sources only) and `istZugestellt` lifts it to `DELIVERED`; an
+against incoming sources only; a tracked letter is the exception) and `istZugestellt` lifts it to `DELIVERED`; an
 outgoing return keeps its normal mapping (the return flags set `returning` on
 incoming parcels only) and is `delivered` once it arrives. A finished
 `RETURNING` parcel is delivered without being `DELIVERED`, so
