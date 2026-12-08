@@ -1264,3 +1264,57 @@ def test_letter_without_any_date_stays_out_for_delivery(freezer):
     parcel = normalize_parcel_de(raw)
     assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
     assert parcel["delivered"] is False
+
+
+# ---------------------------------------------------------------------------
+# chosen delivery day (Wunschtag, issue #55)
+# ---------------------------------------------------------------------------
+
+STORED_FOR_CHOSEN_DAY = "Paket lagert und wird am gewünschten Liefertag zugestellt"
+
+
+def _moved_to_chosen_day(wunschtag: str | None, **kwargs) -> dict:
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=4,
+        status_text=STORED_FOR_CHOSEN_DAY,
+        ist_zugestellt=False,
+        zustellung={
+            "zustellzeitfensterVon": "2026-12-03",
+            "zustellzeitfensterBis": "2026-12-03",
+        },
+        **kwargs,
+    )
+    raw["sendungsdetails"]["services"] = {"wunschtag": wunschtag}
+    return raw
+
+
+def test_later_chosen_day_replaces_dhls_stale_window():
+    parcel = normalize_parcel_de(_moved_to_chosen_day("2026-12-05T00:00:00+01:00"))
+    assert parcel["planned_from"] == "2026-12-04T23:00:00+00:00"
+    assert parcel["planned_to"] == "2026-12-05T23:59:59+01:00"
+
+
+def test_chosen_day_not_later_than_the_window_keeps_the_window():
+    parcel = normalize_parcel_de(_moved_to_chosen_day("2026-12-03T00:00:00+01:00"))
+    assert parcel["planned_from"] == "2026-12-02T23:00:00+00:00"
+    assert parcel["planned_to"] == "2026-12-03T23:59:59+01:00"
+
+
+def test_chosen_day_fills_an_absent_window():
+    raw = _moved_to_chosen_day("2026-12-05")
+    raw["sendungsdetails"]["zustellung"] = {}
+    parcel = normalize_parcel_de(raw)
+    assert parcel["planned_to"] == "2026-12-05T23:59:59+01:00"
+
+
+@pytest.mark.parametrize("wunschtag", [None, "", "morgen"])
+def test_unusable_chosen_day_keeps_the_window(wunschtag):
+    parcel = normalize_parcel_de(_moved_to_chosen_day(wunschtag))
+    assert parcel["planned_to"] == "2026-12-03T23:59:59+01:00"
+
+
+def test_parcel_stored_for_its_chosen_day_is_not_out_for_delivery():
+    parcel = normalize_parcel_de(_moved_to_chosen_day("2026-12-05T00:00:00+01:00"))
+    assert parcel["status"] == ParcelStatus.IN_TRANSIT
+    assert parcel["raw_status"] == STORED_FOR_CHOSEN_DAY

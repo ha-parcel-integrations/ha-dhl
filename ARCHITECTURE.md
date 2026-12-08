@@ -433,7 +433,10 @@ says "zur Abholung bereit" is `at_pickup_point` too. That wording comes from a
 third-party integration's fix, not from a parcel of ours. A rung-4 parcel
 whose text says it was redirected to a branch ("in die Filiale umgeleitet",
 "in Filiale abholbereit") is `in_transit`: it is no longer on the van, and not
-yet collectable. Those phrases are unconfirmed on a parcel of ours too. The coordinator
+yet collectable. Those phrases are unconfirmed on a parcel of ours too. So is
+a rung-4 parcel DHL holds for the recipient's chosen day ("Paket lagert und
+wird am gewünschten Liefertag zugestellt", issue #55): `in_transit`, a text
+seen on a reporter's parcel. The coordinator
 still warns when a parcel stays at `out_for_delivery` for longer than
 `DHL_OUT_FOR_DELIVERY_STALL_HOURS`, the best available proxy for a pickup
 arrival worded differently. That threshold is wall clock, and deliberately
@@ -474,7 +477,7 @@ and warns on disagreement:
 |---|---|---|
 | delivered flag | `istZugestellt` when present | derive from the ladder; warn on disagreement |
 | `raw_status` | `.status` | log `.kurzStatus` |
-| delivery window | the `Von`/`Bis` pair — **confirmed live**, issue #26, as bare dates, and with a time of day on the delivery day (issue #41); a date-only pair takes its time from `liveTracking.timeframe`, unseen, warns once (issue #38) | singular `zustellzeitfenster` / `zustelldatum` |
+| delivery window | the `Von`/`Bis` pair — **confirmed live**, issue #26, as bare dates, and with a time of day on the delivery day (issue #41); a date-only pair takes its time from `liveTracking.timeframe`, unseen, warns once (issue #38); a later `services.wunschtag` replaces it (issue #55) | singular `zustellzeitfenster` / `zustelldatum` |
 
 **Live tracking gives the stop count.** `raw.stops_away` comes from
 `liveTracking.countdownTextKey`, the key DHL's website turns into its text:
@@ -697,6 +700,9 @@ window collapses to nothing (issue #26). It resolves that day in
 German calendar date, which is the assumption `_parse_de_timestamp` already
 makes, and anyone running Home Assistant on another zone was otherwise given
 the day before. A `Von`/`Bis` pair that carries real times is kept as is.
+A chosen delivery day (`services.wunschtag`) later than the window's day, or
+with no window at all, replaces it with that whole Berlin day: DHL leaves the
+pair on the original day after the recipient moves the parcel (issue #55).
 A delivered parcel has neither — only `delivered_at`, as in ha-dhl-nl. The API
 source keeps DHL's `estimatedDeliveryTimeFrame` pair, or makes a single
 `estimatedTimeOfDelivery` a point (`planned_from == planned_to`), with the

@@ -104,7 +104,8 @@ structured check first. Whether the two Packstation fields
 already appear while the parcel is still on the vehicle is unverified. The same
 three texts reading "in die Filiale umgeleitet" or "in Filiale abholbereit"
 put a rung-4 parcel back on `in_transit`; "zur Abholung bereit" wins. Match
-those phrases only, never a bare "Filiale".
+those phrases only, never a bare "Filiale". "gewünschten Liefertag" (held for
+the chosen day, issue #55) is `in_transit` too.
 
 **Contested fields code both branches and warn — don't collapse them to one.**
 The delivered flag (`istZugestellt` else derive from the ladder, warn on
@@ -119,7 +120,9 @@ stretched to the end of that day, and the day is resolved in
 date-only pair takes its time from `liveTracking.timeframe` (issue #38),
 whose `from`/`to` spelling is unseen — an ISO time is used as sent, a bare
 time only on the pair's own day, and the first use or an unreadable value
-warns once with the timeframe. The rest of `liveTracking` is never logged:
+warns once with the timeframe. A `services.wunschtag` later than the
+window's day (or with no window) wins as a whole Berlin day: DHL leaves the
+pair on the original day after the recipient moves it (issue #55). The rest of `liveTracking` is never logged:
 its coordinates can place the van near the recipient. `raw.stops_away` is
 read from `countdownTextKey` (see ARCHITECTURE.md). The van's own position
 (`tourCoords`, never `destinationCoords`) reaches a `device_tracker` only with

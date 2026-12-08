@@ -622,6 +622,9 @@ _REDIRECTED_TO_BRANCH_RE = re.compile(
 )
 
 
+_STORED_FOR_CHOSEN_DAY_RE = re.compile(r"gew(?:ü|ue)nschten\s+liefertag", re.IGNORECASE)
+
+
 def _current_text_matches(
     pattern: re.Pattern[str], verlauf: dict, events: list
 ) -> bool:
@@ -964,6 +967,29 @@ def _live_tracking_window(
     return _in_utc(planned_from), _in_utc(planned_to, keep_end_of_day=True)
 
 
+def _chosen_day_window(
+    services: Any, planned_from: str | None
+) -> tuple[str | None, str | None] | None:
+    """The day the recipient moved the parcel to, when later than DHL's window.
+
+    DHL leaves the window on the original day once a later day is chosen
+    (issue #55).
+    """
+    if not isinstance(services, dict):
+        return None
+    chosen = _parse_de_timestamp(services.get("wunschtag"))
+    if chosen is None:
+        return None
+    day = datetime.fromisoformat(chosen).astimezone(_BERLIN).date()
+    if (
+        planned_from is not None
+        and day <= datetime.fromisoformat(planned_from).astimezone(_BERLIN).date()
+    ):
+        return None
+    start, end = planned_window(day.isoformat(), day.isoformat(), zone=_BERLIN)
+    return _in_utc(start), _in_utc(end, keep_end_of_day=True)
+
+
 def _in_utc(value: str | None, *, keep_end_of_day: bool = False) -> str | None:
     """Re-express a window timestamp in UTC, the spelling this source publishes.
 
@@ -1162,6 +1188,9 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     planned_from, planned_to = _live_tracking_window(
         details.get("liveTracking"), zustellung
     ) or _delivery_window(zustellung)
+    planned_from, planned_to = _chosen_day_window(
+        details.get("services"), planned_from
+    ) or (planned_from, planned_to)
 
     # A Filiale/Paketshop arrival stays on rung 4 and, unlike a Packstation,
     # has no structured field: only the text says so. The same holds for a
@@ -1173,6 +1202,9 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         if at_pickup_point:
             status = ParcelStatus.AT_PICKUP_POINT
         elif _current_text_matches(_REDIRECTED_TO_BRANCH_RE, verlauf, events):
+            status = ParcelStatus.IN_TRANSIT
+        elif _current_text_matches(_STORED_FOR_CHOSEN_DAY_RE, verlauf, events):
+            # Rung 4 while DHL holds the parcel for the recipient's chosen day.
             status = ParcelStatus.IN_TRANSIT
 
     # Confirmed live: shipment-level `retoure`/`ruecksendung` flags, distinct
