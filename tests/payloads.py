@@ -41,6 +41,7 @@ def element(
     versender: dict | None = None,
     one_time_code: bool | None = None,
     ps_direct_address_small_parcel: bool | None = None,
+    delivery_option: str | None = None,
 ) -> dict:
     """Build one ``sendungen[i]`` element from the reconstructed field inventory."""
     sendungsverlauf: dict = {
@@ -77,6 +78,8 @@ def element(
         sendungsdetails["oneTimeCode"] = one_time_code
     if ps_direct_address_small_parcel is not None:
         sendungsdetails["psDirectAddressSmallParcel"] = ps_direct_address_small_parcel
+    if delivery_option is not None:
+        sendungsdetails["produkt"] = delivery_option
 
     built: dict = {"id": code, "sendungsdetails": sendungsdetails}
     sendungsinfo: dict = {}
