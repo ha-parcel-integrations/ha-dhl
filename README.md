@@ -266,6 +266,10 @@ Outgoing parcels are shipments DHL reports as sent *by* your account rather than
 
 On a tracking hub DHL's tracking data cannot tell a parcel you sent from one you receive, so you choose: a code filed under **Outgoing parcels** is counted on the outgoing sensors and fires the outgoing events, with its normal status.
 
+### Delivery option (DHL Germany)
+
+Where DHL names a delivery option for a German parcel, the parcel sensor carries DHL's own code as `raw.delivery_option`, for example `KEINENACHBARSCHAFTSZUSTELLUNG` (no delivery to a neighbour). It is `null` otherwise.
+
 ### Stops away (DHL Germany)
 
 While a German parcel is out for delivery, DHL's live tracking can count the driver's remaining stops. The parcel sensor carries that as `raw.stops_away`, for example for a notification when the driver is close:

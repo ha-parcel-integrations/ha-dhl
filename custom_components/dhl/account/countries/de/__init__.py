@@ -473,6 +473,10 @@ _KNOWN_SENDUNGSDETAILS_KEYS = {
     # no pickup point, so the structured `zustellung` checks stay the only
     # source for one.
     "psDirectAddressSmallParcel",
+    # The delivery option on the shipment, published as `raw.delivery_option`.
+    # Only `KEINENACHBARSCHAFTSZUSTELLUNG` (no delivery to a neighbour) has
+    # been seen so far.
+    "produkt",
     # Reported live on a tracked letter (issue #53). `briefSendung` and
     # `eingeschraenkteVerfolgung` select the letter ladder; `produktName` is
     # the postage product ("Kompaktbrief"), not what is inside.
@@ -1245,6 +1249,10 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         else (None, False)
     )
 
+    # DHL's key is German: `produkt` ("product").
+    option = details.get("produkt")
+    delivery_option = option if isinstance(option, str) and option else None
+
     tracking_url = (
         f"{DHL_DE_PUBLIC_TRACKING_URL}?piececode={quote(barcode)}"
         if barcode
@@ -1278,6 +1286,7 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
             **_published_raw(raw),
             "stops_away": stops_away,
             "stops_away_is_minimum": stops_away_is_minimum,
+            "delivery_option": delivery_option,
         },
     }
 
