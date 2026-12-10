@@ -458,6 +458,15 @@ def test_normalize_ps_direct_address_small_parcel_is_a_recognised_key(caplog):
     assert "unrecognised field" not in caplog.text.lower()
 
 
+def test_normalize_produkt_is_a_recognised_key(caplog):
+    raw = element(ACTIVE_CODE, fortschritt=4, produkt="KEINENACHBARSCHAFTSZUSTELLUNG")
+    parcel = normalize_parcel_de(raw)
+    assert (
+        parcel["raw"]["sendungsdetails"]["produkt"] == "KEINENACHBARSCHAFTSZUSTELLUNG"
+    )
+    assert "unrecognised field" not in caplog.text.lower()
+
+
 def test_normalize_versender_and_one_time_code_are_recognised_keys(caplog):
     """Both were reported as unrecognised fields in issue #26."""
     raw = element(

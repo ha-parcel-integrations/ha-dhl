@@ -473,6 +473,9 @@ _KNOWN_SENDUNGSDETAILS_KEYS = {
     # no pickup point, so the structured `zustellung` checks stay the only
     # source for one.
     "psDirectAddressSmallParcel",
+    # Only `KEINENACHBARSCHAFTSZUSTELLUNG` has been seen so far, so what the
+    # field means is not settled. It reaches `raw` as `sendungsdetails.produkt`.
+    "produkt",
     # Reported live on a tracked letter (issue #53). `briefSendung` and
     # `eingeschraenkteVerfolgung` select the letter ladder; `produktName` is
     # the postage product ("Kompaktbrief"), not what is inside.
