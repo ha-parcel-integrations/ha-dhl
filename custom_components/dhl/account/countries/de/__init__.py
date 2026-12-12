@@ -625,6 +625,24 @@ _REDIRECTED_TO_BRANCH_RE = re.compile(
 _STORED_FOR_CHOSEN_DAY_RE = re.compile(r"gew(?:ü|ue)nschten\s+liefertag", re.IGNORECASE)
 
 
+_DROPPED_OFF_RE = re.compile(
+    r"packstation\s+eingeliefert|einlieferung\s+in\s+(?:die\s+)?packstation",
+    re.IGNORECASE,
+)
+
+
+def _any_text_matches(pattern: re.Pattern[str], verlauf: dict) -> bool:
+    """Whether ``status``, ``kurzStatus`` or any event reads ``pattern``."""
+    events = verlauf.get("events")
+    texts = [verlauf.get("status"), verlauf.get("kurzStatus")]
+    if isinstance(events, list):
+        texts += [event.get("status") for event in events if isinstance(event, dict)]
+    return any(
+        isinstance(text, str) and pattern.search(_TAG_RE.sub("", text))
+        for text in texts
+    )
+
+
 def _current_text_matches(
     pattern: re.Pattern[str], verlauf: dict, events: list
 ) -> bool:
@@ -1159,6 +1177,9 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
     is_letter = _is_tracked_letter(details, maximal_fortschritt)
     if is_letter:
         status = map_letter_status_de(fortschritt)
+    elif is_outgoing and _any_text_matches(_DROPPED_OFF_RE, verlauf):
+        # The sender's drop-off is the hand-over to DHL (issue #59).
+        status = ParcelStatus.IN_TRANSIT
     elif is_outgoing:
         _warn_outgoing_status_unconfirmed_once()
         status = ParcelStatus.UNKNOWN

@@ -507,6 +507,68 @@ def test_normalize_outgoing_status_warning_fires_only_once(caplog):
     assert caplog.text.lower().count("fortschritt ladder was only ever confirmed") == 1
 
 
+_DROP_OFF_EVENTS = [
+    {
+        "datum": "2026-12-11T18:02:00+01:00",
+        "status": "Die Sendung wurde elektronisch angekündigt.",
+    },
+    {
+        "datum": "2026-12-12T08:14:00+01:00",
+        "status": "Die Sendung wurde vom Absender in die Packstation eingeliefert.",
+    },
+]
+
+
+@pytest.mark.parametrize(
+    ("status_text", "events"),
+    [
+        ("Einlieferung in Packstation", _DROP_OFF_EVENTS),
+        ("Einlieferung in Packstation", []),
+        ("Die Sendung wird zum Zielort transportiert.", _DROP_OFF_EVENTS),
+    ],
+)
+def test_normalize_outgoing_packstation_drop_off_is_in_transit(
+    caplog, status_text, events
+):
+    """A sender's Packstation drop-off is the hand-over to DHL (issue #59)."""
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=1,
+        ist_zugestellt=False,
+        status_text=status_text,
+        events=events,
+        sendungsname="DHL Retoure",
+        sendungsrichtung="ABGEHEND",
+        retoure=True,
+    )
+    parcel = normalize_parcel_de(raw)
+    assert parcel["status"] == ParcelStatus.IN_TRANSIT
+    assert parcel["delivered"] is False
+    assert "fortschritt ladder was only ever confirmed" not in caplog.text
+
+
+def test_normalize_outgoing_delivered_after_drop_off_is_delivered():
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=5,
+        ist_zugestellt=True,
+        events=_DROP_OFF_EVENTS,
+        sendungsname="Jane Doe",
+        sendungsrichtung="ABGEHEND",
+    )
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.DELIVERED
+
+
+def test_incoming_packstation_drop_off_text_keeps_the_ladder():
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=1,
+        status_text="Einlieferung in Packstation",
+        sendungsrichtung="ANKOMMEND",
+    )
+    assert normalize_parcel_de(raw)["status"] == ParcelStatus.REGISTERED
+
+
 def test_normalize_outgoing_retoure_does_not_set_returning():
     raw = element(
         ACTIVE_CODE,

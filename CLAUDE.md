@@ -156,7 +156,9 @@ back toward a poll count or a same-day threshold.
 
 **Outgoing keys delivery detection differently from incoming — on purpose.**
 An outgoing parcel's `status` starts `UNKNOWN` (the ladder was calibrated
-against incoming sources only; a tracked letter is the exception) and `istZugestellt` lifts it to `DELIVERED`; an
+against incoming sources only; a tracked letter is the exception, and a
+sender's Packstation drop-off text anywhere in the status or events is
+`in_transit`, issue #59 — a Filiale drop-off text is unseen) and `istZugestellt` lifts it to `DELIVERED`; an
 outgoing return keeps its normal mapping (the return flags set `returning` on
 incoming parcels only) and is `delivered` once it arrives. A finished
 `RETURNING` parcel is delivered without being `DELIVERED`, so

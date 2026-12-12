@@ -590,11 +590,16 @@ per-parcel outgoing sensors, matching ha-dhl-nl's summary-only pattern.
 letter** (one-shot
 `_warn_outgoing_status_unconfirmed_once`): the ladder was calibrated purely
 against incoming reconstruction sources, so applying it to an outgoing
-element would be a guess. For outgoing parcels the `retoure` / `ruecksendung`
+element would be a guess. The one text that lifts it is the sender's
+Packstation drop-off ("vom Absender in die Packstation eingeliefert", status
+"Einlieferung in Packstation"), in the status or any event: that is the
+hand-over to DHL, so the parcel is `in_transit` without the warning (issue
+#59, three real returns). A Filiale drop-off text is unseen and not matched.
+For outgoing parcels the `retoure` / `ruecksendung`
 flags do not set `returning`; only incoming parcels take that override, so an
 outgoing return keeps its normal mapping and is `delivered` once it arrives.
 
-An outgoing parcel's status stays `UNKNOWN` until `istZugestellt` (or the
+Otherwise an outgoing parcel's status stays `UNKNOWN` until `istZugestellt` (or the
 derived ladder) says the journey is over; that flag is folded into the status,
 so an outgoing parcel reaches `DELIVERED` only then. A finished `RETURNING`
 parcel is delivered without being `DELIVERED`, so
