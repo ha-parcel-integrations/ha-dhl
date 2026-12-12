@@ -116,11 +116,11 @@ warns; the singular keys still warn, one WARNING per key. **The pair arrives
 as bare dates until the delivery day**, then with a time of day and the
 Berlin offset once live tracking starts (issue #41). A date-only `Bis` is
 stretched to the end of that day, and the day is resolved in
-`Europe/Berlin`, never in Home Assistant's own zone. A timed pair wins; a
-date-only pair takes its time from `liveTracking.timeframe` (issue #38),
-whose `from`/`to` spelling is unseen — an ISO time is used as sent, a bare
-time only on the pair's own day, and the first use or an unreadable value
-warns once with the timeframe. A `services.wunschtag` later than the
+`Europe/Berlin`, never in Home Assistant's own zone. A `liveTracking.timeframe`
+with ISO times wins even over a timed pair: on the delivery day DHL sends both
+with different times and dhl.de shows the timeframe (issue #60). A bare time
+is unseen: it only fills a date-only pair, on the pair's own day (issue #38),
+and its first use or an unreadable value warns once with the timeframe. A `services.wunschtag` later than the
 window's day (or with no window) wins as a whole Berlin day: DHL leaves the
 pair on the original day after the recipient moves it (issue #55). The rest of `liveTracking` is never logged:
 its coordinates can place the van near the recipient. `raw.stops_away` is

@@ -773,7 +773,7 @@ def _warn_delivery_window_shape(keys_present: list[str]) -> None:
 
 
 def _warn_live_tracking_window_once(timeframe: Any) -> None:
-    """One-shot: the live-tracking timeframe filled a window the pair left open."""
+    """One-shot: a bare-time or unreadable live-tracking timeframe."""
     global _live_tracking_window_logged  # noqa: PLW0603 - one-shot warning flag, reset by tests
     if _live_tracking_window_logged:
         return
@@ -934,10 +934,11 @@ _TIME_OF_DAY_RE = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
 def _live_tracking_window(
     live_tracking: Any, zustellung: dict
 ) -> tuple[str | None, str | None] | None:
-    """The live-tracking timeframe, when the ``Von``/``Bis`` pair has no time of day.
+    """The live-tracking timeframe, which dhl.de shows over the ``Von``/``Bis`` pair.
 
-    A timed pair wins. A bare time is placed on the pair's day, never on a
-    guessed one.
+    An ISO timeframe wins even over a timed pair: on the delivery day DHL sends
+    both with different times (issue #60). A bare time only fills a date-only
+    pair, on the pair's day, never on a guessed one.
     """
     if not isinstance(live_tracking, dict):
         return None
@@ -946,22 +947,29 @@ def _live_tracking_window(
         return None
     von = zustellung.get("zustellzeitfensterVon")
     bis = zustellung.get("zustellzeitfensterBis")
-    if any(value and not _is_date_only(value) for value in (von, bis)):
-        return None
+    timed_pair = any(value and not _is_date_only(value) for value in (von, bis))
     day = von if _is_date_only(von) else bis if _is_date_only(bis) else None
     ends: list[str | None] = []
+    bare_time = False
     for value in (timeframe.get("from"), timeframe.get("to")):
         if not isinstance(value, str) or not value.strip():
             ends.append(None)
-        elif _TIME_OF_DAY_RE.match(value.strip()) and day:
-            ends.append(f"{str(day)[:10]}T{value.strip()}")
+        elif _TIME_OF_DAY_RE.match(value.strip()):
+            bare_time = True
+            ends.append(f"{str(day)[:10]}T{value.strip()}" if day else None)
         elif "T" in value:
             ends.append(value.strip())
         else:
             _warn_live_tracking_window_once(timeframe)
             return None
+    if bare_time and timed_pair:
+        return None
+    if bare_time and not day:
+        _warn_live_tracking_window_once(timeframe)
+        return None
     planned_from, planned_to = planned_window(ends[0], ends[1], zone=_BERLIN)
-    _warn_live_tracking_window_once(timeframe)
+    if planned_from is None or bare_time:
+        _warn_live_tracking_window_once(timeframe)
     if planned_from is None:
         return None
     return _in_utc(planned_from), _in_utc(planned_to, keep_end_of_day=True)

@@ -767,23 +767,13 @@ def test_a_stop_count_only_counts_while_out_for_delivery():
 
 
 @pytest.mark.parametrize(
-    ("timeframe", "expected_from", "expected_to"),
+    ("timeframe", "warnings"),
     [
-        (
-            {"from": "11:20", "to": "12:50"},
-            "2026-11-24T10:20:00+00:00",
-            "2026-11-24T11:50:00+00:00",
-        ),
-        (
-            {"from": "2026-11-24T11:20:00+01:00", "to": "2026-11-24T12:50:00+01:00"},
-            "2026-11-24T10:20:00+00:00",
-            "2026-11-24T11:50:00+00:00",
-        ),
+        ({"from": "11:20", "to": "12:50"}, 1),
+        ({"from": "2026-11-24T11:20:00+01:00", "to": "2026-11-24T12:50:00+01:00"}, 0),
     ],
 )
-def test_live_tracking_timeframe_fills_a_date_only_pair(
-    caplog, timeframe, expected_from, expected_to
-):
+def test_live_tracking_timeframe_fills_a_date_only_pair(caplog, timeframe, warnings):
     """A date-only pair next to a timed live-tracking timeframe (issue #38)."""
     raw = element(
         ACTIVE_CODE,
@@ -796,10 +786,32 @@ def test_live_tracking_timeframe_fills_a_date_only_pair(
     )
     parcel = normalize_parcel_de(raw)
     normalize_parcel_de(raw)
-    assert parcel["planned_from"] == expected_from
-    assert parcel["planned_to"] == expected_to
-    assert caplog.text.count("came from its live tracking") == 1
+    assert parcel["planned_from"] == "2026-11-24T10:20:00+00:00"
+    assert parcel["planned_to"] == "2026-11-24T11:50:00+00:00"
+    assert caplog.text.count("came from its live tracking") == warnings
     assert "52.1" not in caplog.text
+
+
+def test_live_tracking_iso_timeframe_wins_over_a_timed_pair(caplog):
+    """dhl.de shows the live timeframe when both are timed (issue #60)."""
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=4,
+        zustellung={
+            "zustellzeitfensterVon": "2026-12-12T13:50:00+01:00",
+            "zustellzeitfensterBis": "2026-12-12T15:20:00+01:00",
+        },
+        live_tracking={
+            "timeframe": {
+                "from": "2026-12-12T13:40:00+01:00",
+                "to": "2026-12-12T15:10:00+01:00",
+            }
+        },
+    )
+    parcel = normalize_parcel_de(raw)
+    assert parcel["planned_from"] == "2026-12-12T12:40:00+00:00"
+    assert parcel["planned_to"] == "2026-12-12T14:10:00+00:00"
+    assert "live tracking" not in caplog.text.lower()
 
 
 def test_live_tracking_bare_time_without_a_day_is_not_guessed():

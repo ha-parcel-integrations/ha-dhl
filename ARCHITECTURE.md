@@ -477,7 +477,7 @@ and warns on disagreement:
 |---|---|---|
 | delivered flag | `istZugestellt` when present | derive from the ladder; warn on disagreement |
 | `raw_status` | `.status` | log `.kurzStatus` |
-| delivery window | the `Von`/`Bis` pair — **confirmed live**, issue #26, as bare dates, and with a time of day on the delivery day (issue #41); a date-only pair takes its time from `liveTracking.timeframe`, unseen, warns once (issue #38); a later `services.wunschtag` replaces it (issue #55) | singular `zustellzeitfenster` / `zustelldatum` |
+| delivery window | the `Von`/`Bis` pair — **confirmed live**, issue #26, as bare dates, and with a time of day on the delivery day (issue #41); an ISO `liveTracking.timeframe` wins over the pair, as on dhl.de (issue #60); a bare-time timeframe only fills a date-only pair and warns once (issue #38); a later `services.wunschtag` replaces it (issue #55) | singular `zustellzeitfenster` / `zustelldatum` |
 
 **Live tracking gives the stop count.** `raw.stops_away` comes from
 `liveTracking.countdownTextKey`, the key DHL's website turns into its text:
