@@ -73,7 +73,7 @@ See [API Tracking](#api-tracking) below.
 - Events + device triggers for no-code automations (parcel registered, status changed, delivered, delivery time changed)
 - Opt-in per-parcel status history
 - Manual refresh button and a diagnostic last-update sensor
-- Structure-preserving diagnostics export — the tool this pre-release is finished with (see [Debugging](#debugging))
+- Structure-preserving diagnostics export — the main way to confirm what DHL sends (see [Debugging](#debugging))
 
 ## Requirements
 
@@ -418,7 +418,7 @@ logger:
 **The diagnostics download is the preferred way to help.** Go to
 **Settings → Devices & Services → DHL → ⋮ → Download diagnostics**. It is
 already redacted (names, addresses, tracking numbers, tokens) and safe to
-attach to a GitHub issue directly — it is the main way this pre-release gets
+attach to a GitHub issue directly — it is the main way this integration gets
 finished, since nobody building it has a DHL parcel of their own.
 
 ## Troubleshooting
