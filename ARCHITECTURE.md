@@ -18,7 +18,7 @@ nearly every decision there codes both branches and warns.
 
 ## Three sources: account, tracking and api
 
-Mirroring `ha-bpost`, `ha-usps`: `custom_components/dhl/account/`,
+`custom_components/dhl/account/`,
 `custom_components/dhl/tracking/` and `custom_components/dhl/api/` are
 self-contained source packages, each
 with its own `client.py`/`coordinator.py`/`parcels.py`. The domain root
@@ -46,8 +46,8 @@ integrations.
 ## Account source: country split
 
 `account/` is the country-split half — DE today, with the
-`account/countries/<code>/` layout already in place for a second country,
-mirroring `ha-gls`. DHL eCommerce NL is a *separate*, already-released repo
+`account/countries/<code>/` layout already in place for a second country.
+DHL eCommerce NL is a *separate*, already-released repo
 ([`ha-dhl-nl`](https://github.com/ha-parcel-integrations/ha-dhl-nl)) on a
 different backend, not something this repo extends. The maintainer's stated
 intent is to eventually fold it in as `account/countries/nl/`, but that is a
@@ -57,7 +57,7 @@ repo-consolidation decision for later — **do not design toward it here.**
 module layout. `async_step_user` shows the account/tracking source menu;
 picking `account` shows a country picker (`COUNTRIES` — DE and PL) and
 dispatches to `async_step_<code>`; `async_step_de` holds the entire
-browser-paste OIDC dance. NL's auth model (email/password, like `ha-dhl-nl`)
+browser-paste OIDC dance. NL's auth model (email/password)
 has nothing in common with DE's OAuth flow, so its step will look nothing like
 `async_step_de` — **no shared base class is worth building for two data
 points.** `unique_id` is `f"{country}:{subject}"`; reauth reads the country back
@@ -157,31 +157,29 @@ covers the whole batch the chain gives it, comma-separated
 Unknown codes are dropped silently from a mixed batch, never erred — results
 are matched on the returned `barcode` field, never array position.
 
-**Express shares ha-ups's throttled-queue coordinator model, not a new
-one.** A single request per poll cycle at most, gated by a token-bucket
+**Express runs on a throttled queue.** A single request per poll cycle at most, gated by a token-bucket
 `RequestBudget` (`tracking/budget.py` — capacity 1, refill ≈40 min, sized from
-this repo's own measured cooldowns, not UPS's), which of several waiting
+this repo's own measured cooldowns), which of several waiting
 Express-routed codes gets that request decided by `_QUEUE_PRIORITY` +
 never-attempted-first + an overdue band (`tracking/coordinator.py::
-_express_queue`, ported from `ha-ups`'s `_fetch_queue`). A `DRG10012` body
+_express_queue`). A `DRG10012` body
 match (any HTTP status, not just `503`) means "stand down", not "fatal error"
 — exponential backoff capped, never shorter than a full refill interval, with
-the same per-install stagger + jitter `ha-ups` uses. A 401/403 is different
+a per-install stagger + jitter. A 401/403 is different
 again: fetching is disabled for the rest of that running entry
 (`DHLExpressCredentialError`, never `DHLAuthError` — this is not a
 user-reauthable condition).
 
-**Interval scheduling is split, not budget-driven end to end.** Unlike
-`ha-ups` (Express-only, no other backend), the gateway is cheap and normal-
+**Interval scheduling is split, not budget-driven end to end.** The
+gateway is cheap and normal-
 cadence, so `tracking/coordinator.py` reuses `account/coordinator.py`'s
 `compute_poll_interval` (hot/mid/quiet tiering) for the whole coordinator's
 `update_interval`, and only overrides it with a longer wait when an active
-Express stand-down outlasts that cadence (`_schedule`, mirroring `ha-ups`'s own
-override). The Express budget instead gates, independently, whether *this*
+Express stand-down outlasts that cadence (`_schedule`). The Express budget instead gates, independently, whether *this*
 cycle's one affordable Express request happens at all — it never inflates the
 interval for gateway-only installs, which are the common case.
 
-**The Express queue state survives a restart.** Like `ha-ups`, the tracking
+**The Express queue state survives a restart.** The tracking
 coordinator keeps a per-entry `Store` (`dhl.tracking_cache.<entry_id>`) holding
 the last raw payload per code, every keyless backend's answer per code
 (`sources`; a store written before that holds one per code and is read as
@@ -211,8 +209,8 @@ none the other way. Mechanics: `carrier-research/dhl/api/dhl/`.
 **A separate source, not a key on the tracking hub.** The tracking source's
 tripwires assume it holds no user credential (`DHLExpressCredentialError` is
 deliberately never `DHLAuthError`). Putting a reauthable key inside it would
-break that, so the key gets its own entry and its own reauth path — the
-`ha-usps` argument. The cost, two parcel lists for a user with both, is
+break that, so the key gets its own entry and its own reauth path.
+The cost, two parcel lists for a user with both, is
 accepted.
 
 **One entry per key.** `unique_id` is `api:` plus the first 12 hex characters
@@ -414,8 +412,8 @@ for parcels that are still in transit.
 `fortschritt` runs 0–5, bounded by `maximalFortschritt` (defended against being
 absent or ≤ 0). Rung 2 ("Im Zustellzentrum") was contested between two
 third-party sources — `registered` vs `in_transit`. A third source (Versand-HA,
-same mechanism) settled it as `in_transit`, consistent with how `ha-dhl-nl` maps
-an equivalent depot/hub scan: `REGISTERED` is reserved for before the carrier
+same mechanism) settled it as `in_transit`:
+`REGISTERED` is reserved for before the carrier
 has physically scanned the parcel at all.
 
 **`problem` has no known mechanism at all.** `at_pickup_point` is derived, not
@@ -572,7 +570,6 @@ fallback. `name` and `ort` are both redacted leaves in diagnostics.
 
 ## Outgoing parcels come from the same list
 
-Unlike `ha-dhl-nl`'s `DhlSentShipmentsCoordinator` (a genuinely separate API),
 DE has **one endpoint**, and `sendungsrichtung` splits it.
 `is_outgoing_element()` classifies each raw `sendungen[]` element *before*
 normalization, `parcels.is_outgoing()` dispatches per country, and
@@ -580,11 +577,11 @@ normalization, `parcels.is_outgoing()` dispatches per country, and
 `normalize_parcel` on each half.
 
 There is **no new canonical parcel key** for direction — the suite's parcel
-contract lists none, and `ha-dhl-nl`'s own `isReturn`/`type` split works the
-same way, on the raw payload rather than the normalized one.
+contract lists none, so the split works on the raw payload rather than the
+normalized one.
 `coordinator.outgoing` / `.delivered_outgoing` mirror `.data` / `.delivered`,
 feeding `DHLOutgoingParcelsSensor` / `DHLOutgoingDeliveredSensor`. There are no
-per-parcel outgoing sensors, matching ha-dhl-nl's summary-only pattern.
+per-parcel outgoing sensors, only the summaries.
 
 **`status` starts as `UNKNOWN` for every outgoing parcel except a tracked
 letter** (one-shot
@@ -607,7 +604,7 @@ parcel is delivered without being `DELIVERED`, so
 `delivered`, and **must not be "simplified" back to mirroring
 `_fire_change_events`**. Outgoing events
 (`dhl_outgoing_parcel_status_changed` / `_delivered`) have no `registered` or
-`delivery_time_changed` counterpart, matching ha-dhl-nl.
+`delivery_time_changed` counterpart.
 
 **Confirmed on the wire 2026-09-19.** Shipping this pipeline pre-guarded,
 before any source had observed an outgoing element, turned out to be the right
@@ -708,7 +705,7 @@ the day before. A `Von`/`Bis` pair that carries real times is kept as is.
 A chosen delivery day (`services.wunschtag`) later than the window's day, or
 with no window at all, replaces it with that whole Berlin day: DHL leaves the
 pair on the original day after the recipient moves the parcel (issue #55).
-A delivered parcel has neither — only `delivered_at`, as in ha-dhl-nl. The API
+A delivered parcel has neither — only `delivered_at`. The API
 source keeps DHL's `estimatedDeliveryTimeFrame` pair, or makes a single
 `estimatedTimeOfDelivery` a point (`planned_from == planned_to`), with the
 offset exactly as DHL sends it. `CAPABILITIES_BY_VARIANT` in `const.py` holds

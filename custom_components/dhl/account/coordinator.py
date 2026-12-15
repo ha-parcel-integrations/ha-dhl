@@ -150,9 +150,7 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         self._de_session = de_session
         self.delivered: list[dict] = []
         # Outgoing (sendungsrichtung: ABGEHEND) elements, split out of the
-        # same account-inbox list as incoming ones — mirrors ha-dhl-nl's
-        # `data`/`delivered_outgoing` pair, just sourced from one endpoint
-        # instead of two.
+        # same account-inbox list as incoming ones.
         self.outgoing: list[dict] = []
         self.delivered_outgoing: list[dict] = []
         # barcode -> last seen ParcelStatus / (planned_from, planned_to).
@@ -508,7 +506,7 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
     def _fire_outgoing_change_events(self, parcels: list[dict]) -> None:
         """Fire status/delivered events for outgoing parcels.
 
-        Mirrors ha-dhl-nl's outgoing event contract: silent on the very
+        Silent on the very
         first refresh, the hop **to** delivered fires only
         ``_outgoing_parcel_delivered`` (never also
         ``_outgoing_parcel_status_changed``), and there is no outgoing

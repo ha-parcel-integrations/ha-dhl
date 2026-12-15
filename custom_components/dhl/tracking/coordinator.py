@@ -6,7 +6,7 @@ backend that accepts its code is asked, because they see different legs of
 the same journey (a parcel sent from Germany to Spain shows only its
 announcement on the gateway, and the rest on DHL Iberia); the answers are
 combined, and the one with the newest scan decides the status. The
-Express-routed subset shares ha-ups's throttled-queue model
+Express-routed subset runs on a throttled queue
 instead — one token bucket per entry, spent on at most one Express code per
 cycle, ranked by :data:`_QUEUE_PRIORITY` — because the Express backend's
  answers a handful of requests and then stands down with no
@@ -86,7 +86,7 @@ from .parcels import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# Same shape as ha-ups's queue: never-attempted codes always come first, then
+# Never-attempted codes always come first, then
 # whatever can plausibly change soonest. A parcel waiting at a pickup point
 # cannot change until a human collects it, so it sorts last.
 _QUEUE_PRIORITY = (
@@ -99,7 +99,7 @@ _QUEUE_PRIORITY = (
     ParcelStatus.AT_PICKUP_POINT,
 )
 
-# See ha-ups's own const.py for the identical reasoning: the floor has to
+# The floor has to
 # clear a full rotation of the queue, so it is sized from the queue length,
 # not fixed.
 _MIN_OVERDUE_INTERVALS = 3
@@ -418,8 +418,7 @@ class DHLTrackingCoordinator(DataUpdateCoordinator[list[dict]]):
         )
         # Never shorter than the configured floor: see the module
         # docstring's reasoning. Stagger (deterministic per install) plus a
-        # fresh per-cycle jitter spread multiple installs' recovery apart,
-        # same as ha-ups's own backoff scheduling.
+        # fresh per-cycle jitter spread multiple installs' recovery apart.
         backoff = max(backoff, DHL_EXPRESS_MIN_CYCLE_GAP_SECONDS)
         stagger = _stagger_minutes(self.config_entry.entry_id) * 60
         jitter = random.uniform(0, backoff * DHL_EXPRESS_JITTER_FRACTION)
@@ -435,8 +434,8 @@ class DHLTrackingCoordinator(DataUpdateCoordinator[list[dict]]):
     def _express_queue(self, candidates: list[str]) -> list[str]:
         """Rank Express-routed candidates for the next request.
 
-        Ported from ha-ups's ``_fetch_queue`` — see that module for the full
-        reasoning on the overdue band. Delivered codes are filtered out by
+        The overdue band keeps a low-priority code from starving behind
+        higher-ranked ones. Delivered codes are filtered out by
         the caller before this is reached.
         """
         ranking = {status: rank for rank, status in enumerate(_QUEUE_PRIORITY)}
@@ -829,8 +828,7 @@ class DHLTrackingCoordinator(DataUpdateCoordinator[list[dict]]):
         (``compute_poll_interval``, reused from the account source); the
         Express budget only ever gates *whether* this cycle spent its one
         Express request, never the interval — except when a stand-down is
-        active and longer than the normal cadence would wait anyway, the
-        same override ha-ups's ``_schedule`` applies.
+        active and longer than the normal cadence would wait anyway.
         """
         base = compute_poll_interval(self.config_entry.entry_id, active_parcels)
         standdown_left = (

@@ -12,8 +12,8 @@ The OIDC dance has no precedent elsewhere in the suite (every other
 email/password or keyless carrier) — keep it entirely inside this file and
 account/countries/de/session.py; if it starts leaking into the coordinator,
 the abstraction is wrong. This module also holds the account-vs-tracking
-source menu (``SOURCE_ACCOUNT``/``SOURCE_TRACKING``/``SOURCE_API``, modelled
-on ha-bpost and ha-usps) and the code-based sources' setup/options steps.
+source menu (``SOURCE_ACCOUNT``/``SOURCE_TRACKING``/``SOURCE_API``)
+and the code-based sources' setup/options steps.
 """
 
 from __future__ import annotations
@@ -120,10 +120,9 @@ def _api_key_digest(api_key: str) -> str:
     return hashlib.sha256(api_key.encode()).hexdigest()[:12]
 
 
-# First-run form: pick which DHL country to set up. Mirrors ha-gls's
-# _COUNTRY_SELECTOR — selector option values double as translation keys
+# First-run form: pick which DHL country to set up. Selector option values double as translation keys
 # (must be lowercase); COUNTRIES/CONF_COUNTRY's stored value stays
-# upper-case everywhere else, same convention as ha-gls/ha-dpd.
+# upper-case everywhere else.
 _COUNTRY_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=[code.lower() for code in COUNTRIES],
@@ -168,7 +167,7 @@ def normalize_polish_phone(value: str) -> str | None:
     """Accept local, ``+48`` and ``0048`` Polish numbers; send nine digits.
 
     Mój DHL wants the country prefix separately as the literal ``"48"``.
-    Keeping the same input behaviour as the DPD Polska flow avoids rejecting
+    Accepting it avoids rejecting
     the international form users normally copy from their contacts.
     """
     phone = re.sub(r"\D", "", value)
@@ -265,7 +264,7 @@ class DHLConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Offer the two ways to set up DHL: an account, or tracking codes.
 
-        Mirrors ha-bpost's ``SOURCE_ACCOUNT``/``SOURCE_TRACKING`` menu — both
+        Both
         answer "what's the status of this parcel", they just differ in
         whether that comes from a logged-in inbox or a code the user pastes
         in, which is a setup-flow fork, not two integrations.
@@ -610,7 +609,7 @@ class DHLOptionsFlowHandler(OptionsFlowWithReload):
         """Route to the tracking hub's menu, or straight to the account form.
 
         A tracking hub offers incoming and outgoing parcel lists alongside
-        "settings" (mirroring ha-packeta — neither backend can tell the two
+        "settings" (neither backend can tell the two
         directions apart, so the user files each code); an account entry has no per-parcel list of its own to
         manage here — the DE by-number list is `dhl.track_parcel`'s job —
         so it goes straight to the single sectioned form it always has.

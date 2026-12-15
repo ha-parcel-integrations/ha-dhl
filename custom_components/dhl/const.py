@@ -323,8 +323,7 @@ NEW_ISSUE_URL = (
 
 # ---------------------------------------------------------------------------
 # Setup source — account (DE/PL browser-paste OIDC / phone+SMS) vs tracking
-# (keyless gateway + Express app backend, code-based, modelled
-# on ha-bpost's SOURCE_ACCOUNT/SOURCE_TRACKING menu). An entry with no
+# (keyless gateway + Express app backend, code-based). An entry with no
 # CONF_SOURCE predates this split and is an account entry — never migrated,
 # just defaulted, everywhere this key is read.
 # ---------------------------------------------------------------------------
@@ -336,7 +335,7 @@ SOURCE_TRACKING = "tracking"
 SOURCE_API = "api"
 
 # Tracking-mode tracked parcels, stored in entry.options as a list of
-# ``{tracking_code, direction}`` dicts (mirrors ha-packeta), edited by the
+# ``{tracking_code, direction}`` dicts, edited by the
 # options flow and `track_parcel` alike — distinct from CONF_TRACKED_CODES,
 # the account source's by-number list, which only ever holds DE-shaped codes.
 CONF_PARCELS = "parcels"
@@ -416,8 +415,7 @@ DHL_EXPRESS_REQUEST_TIMEOUT_SECONDS = 30
 DHL_EXPRESS_THROTTLE_CODE = "DRG10012"
 
 # Sized from this repo's own 2026-09-28 cooldown measurements (10.5-34 min
-# across three timed trials), not copied from ha-ups's numbers, which
-# measured a different carrier. See tracking/express.py's RequestBudget use.
+# across three timed trials). See tracking/express.py's RequestBudget use.
 DHL_EXPRESS_REQUEST_BUDGET_CAPACITY = 1
 DHL_EXPRESS_REQUEST_BUDGET_REFILL_SECONDS = 2400  # 40 min
 DHL_EXPRESS_MIN_CYCLE_GAP_SECONDS = 2400
@@ -425,7 +423,7 @@ DHL_EXPRESS_STAGGER_MINUTES = 7
 DHL_EXPRESS_JITTER_FRACTION = 0.15
 
 # How many tracked Express-shaped codes before the soft-limit WARNING fires
-# (mirrors ha-ups's TRACKED_CODE_SOFT_LIMIT) — past this, each code only
+# — past this, each code only
 # refreshes roughly every N * REQUEST_BUDGET_REFILL_SECONDS.
 DHL_EXPRESS_TRACKED_CODE_SOFT_LIMIT = 3
 

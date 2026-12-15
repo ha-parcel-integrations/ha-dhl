@@ -47,8 +47,8 @@ _CATEGORY_MAP: dict[str, ParcelStatus] = {
 
 # The finer `status` wins over `category` where it is known: the category
 # cannot express at_pickup_point or returning, and INTERVENTION covers both a
-# harmless reschedule and a cancelled delivery. Same ECOMMERCE vocabulary
-# ha-dhl-nl maps, minus PARCEL_RETURNED_FROM_ROUTE and
+# harmless reschedule and a cancelled delivery. The ECOMMERCE
+# vocabulary, minus PARCEL_RETURNED_FROM_ROUTE and
 # PARCEL_READY_FOR_RETURN_TO_HUB: on this gateway both appear in the normal
 # outbound flow of a parcel dropped off at a ParcelShop, which then went on to
 # be delivered.

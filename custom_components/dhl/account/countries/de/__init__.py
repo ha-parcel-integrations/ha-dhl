@@ -269,8 +269,7 @@ _LADDER: dict[int, ParcelStatus] = {
     1: ParcelStatus.REGISTERED,
     # Rung 2 ("Im Zustellzentrum") was contested between two third-party
     # sources (registered vs in_transit); a third source settled it. Mapped
-    # IN_TRANSIT for consistency with ha-dhl-nl, where an equivalent
-    # depot/hub scan (PARCEL_ARRIVED_AT_LOCAL_DEPOT) also maps IN_TRANSIT —
+    # IN_TRANSIT:
     # REGISTERED is reserved for before the carrier has physically scanned
     # the parcel at all.
     2: ParcelStatus.IN_TRANSIT,
@@ -524,8 +523,7 @@ def _is_outgoing(sendungsinfo: dict) -> bool:
 def is_outgoing_element(raw: dict) -> bool:
     """Whether a ``sendungen[]`` element is outgoing.
 
-    A missing/unrecognised direction defaults to incoming (mirrors
-    ha-dhl-nl's ``_is_return`` default-safe behaviour) so an element with no
+    A missing/unrecognised direction defaults to incoming so an element with no
     known direction still surfaces somewhere rather than vanishing from every
     sensor.
     """

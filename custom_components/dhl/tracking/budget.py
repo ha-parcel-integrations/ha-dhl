@@ -1,9 +1,9 @@
 """The request budget the Express app backend's abuse heuristic grants.
 
-Modelled on ha-ups's ``RequestBudget`` (a token bucket, not a fixed delay) —
+A token bucket, not a fixed delay:
 the trip threshold measured inconsistent (two of three timed trials tripped
 on the *second* call), so pacing has to be accounted rather than merely
-delayed. Persisted by the coordinator, like ha-ups's: a budget that starts
+delayed. Persisted by the coordinator: a budget that starts
 full on every boot would let each restart spend a request the backend never
 granted.
 """

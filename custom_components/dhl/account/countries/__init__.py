@@ -10,7 +10,4 @@ structurally diverges from a flat default — not merely because a second
 country exists. DE earns it immediately: there is no flat default yet (DE is
 the only country), and its OIDC token lifecycle has no equivalent a simpler
 country would share.
-
-Mirrors ``ha-gls``'s own ``countries/`` package, the first carrier in the
-suite to adopt this shape.
 """

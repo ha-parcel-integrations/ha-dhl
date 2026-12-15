@@ -111,8 +111,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DHLConfigEntry) -> bool:
         # Unlike the account source's options flow (an
         # OptionsFlowWithReload), tracking-mode options are applied
         # live via a coordinator refresh — adding/removing a code, from the
-        # options flow or `dhl.track_parcel`, shows up immediately, matching
-        # ha-bpost's tracking source.
+        # options flow or `dhl.track_parcel`, shows up immediately.
         entry.async_on_unload(
             entry.add_update_listener(_async_tracking_options_updated)
         )

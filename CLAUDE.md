@@ -290,8 +290,8 @@ fully stops. The `api` source reuses the tiers but does stop once nothing is in
 flight.
 
 *Module layout* — three setup-flow sources (`account/`, `tracking/`, `api/`), each a
-self-contained package with its own `client.py`/`coordinator.py`/`parcels.py`
-(mirroring `ha-bpost`/`ha-usps`); the domain root dispatches on `CONF_SOURCE`
+self-contained package with its own `client.py`/`coordinator.py`/`parcels.py`;
+the domain root dispatches on `CONF_SOURCE`
 and otherwise carries no source-specific logic. Within `account/`, the
 country-split build means several of *its* modules dispatch instead of
 implementing:
@@ -317,8 +317,8 @@ implementing:
 | `tracking/mojdhl.py` (client + `normalize_parcel_mojdhl`; reuses the PL Altcha solver and status map) | **yes** |
 | `tracking/iberia.py` (client + `normalize_parcel_iberia`) | **yes** |
 | `tracking/paket.py` (client only; normalized by the account's `normalize_parcel_de`) | **yes** |
-| `tracking/budget.py` (`RequestBudget` token bucket) | no — ported from `ha-ups`'s model |
-| `tracking/coordinator.py` (routing, Express queue/throttle, events) | partly (the queue/throttle mechanics mirror `ha-ups`, the routing and the normalizers don't) |
+| `tracking/budget.py` (`RequestBudget` token bucket) | no |
+| `tracking/coordinator.py` (routing, Express queue/throttle, events) | no |
 | `tracking/parcels.py` (per-backend dispatch, `merge_parcels`, sort, filters) | no |
 | `api/__init__.py` | no — the old `api.py`: re-exports the *account* client for the pre-split import path |
 | `api/client.py` (`DHLUnifiedClient`, `DHLUnified…` errors) | **yes** |
@@ -387,8 +387,8 @@ drop-off.
 
 **The Express half is a shared single-token-bucket queue, not one budget per
 code.** `tracking/coordinator.py` spends at most one Express request per poll
-cycle, chosen by `_express_queue` (ported from `ha-ups`'s `_fetch_queue` —
-never-attempted-first, then an overdue band, then `_QUEUE_PRIORITY`). **Do
+cycle, chosen by `_express_queue`
+(never-attempted-first, then an overdue band, then `_QUEUE_PRIORITY`). **Do
 not** give each tracked Express code its own budget; that was measured to
 answer only a handful of requests total, not per code.
 
@@ -396,10 +396,9 @@ answer only a handful of requests total, not per code.
 the body, never the HTTP status alone.** It has been observed riding a `503`,
 but the mechanics research is explicit that it is not guaranteed to. Treat it
 as `DHLExpressThrottledError`, never as a fatal error — a stand-down must be
-scheduled at least `DHL_EXPRESS_REQUEST_BUDGET_REFILL_SECONDS` out (`ha-ups`'s
-`_standing_down`/`_schedule` split exists to stop a shorter one polling
-straight back into the cooldown it's waiting out; this repo reuses that
-split).
+scheduled at least `DHL_EXPRESS_REQUEST_BUDGET_REFILL_SECONDS` out: a
+shorter one polls straight back into the cooldown it's waiting out. The
+`_standing_down`/`_schedule` split exists to stop that.
 
 **A 401/403 from the Express endpoint is `DHLExpressCredentialError`, never
 `DHLAuthError`.** There is no user credential to reauthenticate with, so this
@@ -414,7 +413,7 @@ result dict keyed on each returned item's own `barcode`.
 
 **Gateway events map on the fine `status` first, then `category`.**
 `tracking/gateway.py::_map_event` drives both the parcel status (last event)
-and every history entry. `_STATUS_MAP` is ha-dhl-nl's ECOMMERCE table, because
+and every history entry. `_STATUS_MAP` maps the ECOMMERCE statuses, because
 the category alone cannot express `at_pickup_point` or `returning`, and
 `INTERVENTION` covers both a harmless reschedule and a cancelled delivery.
 **Do not add `PARCEL_RETURNED_FROM_ROUTE` or `PARCEL_READY_FOR_RETURN_TO_HUB`
@@ -453,8 +452,8 @@ stays offset-less rather than being passed off as UTC.
 `account/coordinator.py`'s `compute_poll_interval` for the whole coordinator's
 cadence (the gateway is cheap and unthrottled) and only overrides it when an
 active Express stand-down outlasts that cadence. **Do not** make the whole
-coordinator's interval budget-driven the way `ha-ups`'s is — `ha-ups` has no
-second, cheap backend to poll on a normal cadence; this repo does, and most
+coordinator's interval budget-driven: the gateway is a
+second, cheap backend to poll on a normal cadence, and most
 installs will have no Express-shaped codes tracked at all.
 
 **The tracking coordinator's `Store` is what makes the budget a budget.**
@@ -483,7 +482,7 @@ guards this; never edit that test to make a change pass.
 **Requests are sequential and at least 5 s apart, never gathered.** DHL allows
 one call per 5 s per key. `_async_pace()` tracks the last request across polls
 too, because an options change refreshes right after a scheduled poll. Do not
-"speed this up" with `asyncio.gather` the way `ha-usps` does.
+"speed this up" with `asyncio.gather`.
 
 **A 429 stops the poll.** The rest of the codes would only hit the same limit;
 `UpdateFailed(retry_after=…)` takes DHL's `Retry-After`, else exponential
