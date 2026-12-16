@@ -152,7 +152,8 @@ def test_unknown_wording_everywhere_falls_back_to_the_progress_bar():
         ecommerce_uk_page(headline="was left safe", steps_reached=4, events=events)
     )
     assert parcel["status"] == ParcelStatus.DELIVERED
-    assert parcel["delivered_at"] == "2026-12-16T15:00:00+00:00"
+    # The only scan is not the delivery, so its time is not the delivery time.
+    assert parcel["delivered_at"] is None
 
 
 def test_no_events_and_no_steps_is_registered():

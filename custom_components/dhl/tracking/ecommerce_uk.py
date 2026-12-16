@@ -289,9 +289,10 @@ def normalize_parcel_ecommerce_uk(raw: dict, *, include_history: bool = False) -
 
     delivered_at = None
     if delivered:
+        # Only a scan that says delivered gives the time; the bar alone has none.
         delivered_at = next(
             (_timestamp(e) for e, s in mapped if s is ParcelStatus.DELIVERED), None
-        ) or (_timestamp(events[0]) if events else None)
+        )
 
     planned_from, planned_to = planned_for_status(status, *_planned(raw))
 
