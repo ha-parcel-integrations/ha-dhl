@@ -24,6 +24,7 @@ from custom_components.dhl.const import (
     ParcelStatus,
 )
 from custom_components.dhl.tracking.coordinator import DHLTrackingCoordinator
+from custom_components.dhl.tracking.ecommerce_uk import parse_tracking_page
 from custom_components.dhl.tracking.gateway import DHLGatewayError
 from custom_components.dhl.tracking.paket import DHLPaketUnreachableError
 from tests.payloads import (
@@ -32,6 +33,8 @@ from tests.payloads import (
 )
 
 from .payloads import (
+    UK_CODE,
+    ecommerce_uk_page,
     express_delivered,
     express_in_transit,
     gateway_element,
@@ -1396,3 +1399,41 @@ async def test_an_express_routed_code_waits_for_its_express_turn_before_warning(
 
     fetch_express.assert_awaited_once()
     assert "was not found on any" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# DHL eCommerce UK
+# ---------------------------------------------------------------------------
+
+
+async def test_a_uk_shipment_number_is_answered_by_dhl_ecommerce_uk(
+    hass, fetch_ecommerce_uk
+):
+    entry = _entry([UK_CODE, GATEWAY_CODE])
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(hass, entry)
+    fetch_ecommerce_uk.return_value = {
+        UK_CODE: parse_tracking_page(ecommerce_uk_page(), UK_CODE)
+    }
+
+    with (
+        patch(
+            "custom_components.dhl.tracking.coordinator.async_fetch_gateway",
+            AsyncMock(return_value={}),
+        ),
+        patch(
+            "custom_components.dhl.tracking.coordinator.async_fetch_express",
+        ) as fetch_express,
+    ):
+        active = await coordinator._async_update_data()
+
+    # Only the 14-digit number is sent; a barcode never is.
+    _, asked = fetch_ecommerce_uk.call_args.args
+    assert asked == [UK_CODE]
+    fetch_express.assert_not_called()
+    parcel = next(p for p in active if p["barcode"] == UK_CODE)
+    assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+    assert parcel["planned_from"] == "2026-12-16T14:31:00+00:00"
+    # dhl.com does not know these shipments; the link stays on DHL eCommerce UK.
+    assert parcel["url"] == f"https://track.dhlecommerce.co.uk/?con={UK_CODE}"
+    assert "_dhl_backend" not in parcel["raw"]
