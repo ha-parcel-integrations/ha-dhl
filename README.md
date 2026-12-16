@@ -32,8 +32,9 @@ and any DHL Express air waybill (a bare 10-digit number), worldwide, plus
 DHL Paket Germany parcel numbers, domestic
 DHL Freight Sweden shipment numbers, DHL parcel numbers that only
 DHL's Polish tracking (Mój DHL) knows, such as a parcel sent from Poland to
-another country, and parcels DHL eCommerce Iberia delivers in Spain and
-Portugal — no account or postcode needed. See [Tracking codes](#tracking-codes) below.
+another country, parcels DHL eCommerce Iberia delivers in Spain and
+Portugal, and DHL eCommerce UK (DHL Parcel UK) 14-digit shipment numbers —
+no account or postcode needed. See [Tracking codes](#tracking-codes) below.
 
 **API Tracking support:** every DHL business DHL's official *Shipment Tracking –
 Unified* API covers — DHL Paket Germany by number (no German IP or login
@@ -205,7 +206,7 @@ weight, comes from another.
 | `3S…`, `JJD…`, `CR…`/`LX…` (DHL Parcel barcodes) | A keyless DHL Parcel gateway covering DHL's wider parcel network, not just Germany or the Netherlands; Mój DHL's public tracking; DHL eCommerce Iberia; DHL Paket Germany |
 | A 10-digit DHL Express air waybill | The DHL Express tracking backend; if Express does not know it, DHL Freight Sweden's public tracking (Mitt DHL) and DHL eCommerce Iberia |
 | Any other 10-digit number (it fails the Express check digit) | DHL Freight Sweden and DHL eCommerce Iberia — never the slow Express backend |
-| Anything else, such as a 20-digit DHL Paket number (`00340…`) | The DHL Parcel gateway, Mój DHL (codes of 11 characters or more), DHL eCommerce Iberia, DHL Freight Sweden (codes of 10 characters) and DHL Paket Germany (codes of 12 characters or more); only when none of them knows it, the DHL Express backend |
+| Anything else, such as a 20-digit DHL Paket number (`00340…`) | The DHL Parcel gateway, Mój DHL (codes of 11 characters or more), DHL eCommerce Iberia, DHL Freight Sweden (codes of 10 characters), DHL eCommerce UK (14-digit numbers) and DHL Paket Germany (codes of 12 characters or more); only when none of them knows it, the DHL Express backend |
 
 **If DHL Paket Germany cannot be reached,** the log says so once and it is
 skipped until Home Assistant restarts; the other backends carry on. DHL Paket
@@ -348,6 +349,8 @@ A tracked letter (for example a Kompaktbrief with DataMatrix franking) has a sho
 **Tracking codes — DHL Freight Sweden.** Follows Mitt DHL's own status card: a collected shipment is `delivered`, one waiting too long at the service point is `returning`, a stopped one is `problem`, and one ready for collection is `at_pickup_point`. Otherwise the newest event decides: *OUT FOR DELIVERY* is `out_for_delivery`, a drop-off at the service point or locker is `at_pickup_point`, a return is `returning`, and terminal and transport events are `in_transit`. A shipment without events is `registered`. `pickup_point` is the service point's name.
 
 **Tracking codes — DHL eCommerce Iberia.** The newest scan decides: *Out for delivery* is `out_for_delivery`; *Delivered to DHL ServicePoint* is `at_pickup_point`; *Delivered*, *Delivered, POD pending* and *Parcel picked up by recipient* are `delivered`; *Shipment being returned to sender* is `returning`, and so is any movement after it; an absent consignee, a closed receiver, a postponed or delayed delivery, force majeure, special handling and an incident are `problem`; *Shipment data received* is `registered`; depot scans, drop-offs and agreed delivery dates are `in_transit`. A scan that is not mapped falls back to the one before it. `pickup_point` is the ServicePoint's name and `weight` is in kilograms; DHL Iberia does not always send either. Scan times are the local time in Spain or Portugal and carry no offset.
+
+**Tracking codes — DHL eCommerce UK.** Read from DHL eCommerce UK's public tracking page. Its headline decides: *has been collected* and *is at the delivery depot* are `in_transit`, *is out for delivery* is `out_for_delivery`, and *is delivered* is `delivered`. Wording that is not mapped falls back to the newest mapped scan, then to the page's progress bar; a shipment without scans is `registered`. The delivery window DHL announces on the day (*between 14:31 and 15:31*) becomes `planned_from`/`planned_to`; with only an expected date it is that whole day. Scan times are UK local time. `url` is DHL eCommerce UK's own tracking page, because dhl.com does not know these shipments. The page names no sender, receiver, weight or pickup point.
 
 **Tracking codes — DHL Paket Germany.** Mapped exactly like a German account parcel (above).
 

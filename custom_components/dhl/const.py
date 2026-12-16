@@ -456,6 +456,22 @@ DHL_IBERIA_REQUEST_TIMEOUT_SECONDS = 30
 DHL_IBERIA_MAX_PARALLEL_REQUESTS = 4
 
 # ---------------------------------------------------------------------------
+# Tracking source, keyless: DHL eCommerce UK's public tracking page
+# (track.dhlecommerce.co.uk, formerly DHL Parcel UK / UK Mail).
+# ---------------------------------------------------------------------------
+
+# A server-rendered page, one GET per code, no postcode needed for a plain
+# shipment number. The same page is the parcel's ``url``.
+DHL_ECOMMERCE_UK_URL = "https://track.dhlecommerce.co.uk/"
+DHL_ECOMMERCE_UK_PAGE_URL = "https://track.dhlecommerce.co.uk/?con={code}"
+DHL_ECOMMERCE_UK_HEADERS = {"accept": "text/html", "accept-language": "en-GB"}
+DHL_ECOMMERCE_UK_REQUEST_TIMEOUT_SECONDS = 30
+DHL_ECOMMERCE_UK_MAX_PARALLEL_REQUESTS = 2
+# Every UK domestic shipment number seen so far is 14 digits. The page
+# answers any input, so the shape keeps other carriers' codes off it.
+DHL_ECOMMERCE_UK_CODE_LENGTH = 14
+
+# ---------------------------------------------------------------------------
 # Tracking source, keyless: DHL Paket Germany's by-number lookup (dhl.de).
 # ---------------------------------------------------------------------------
 

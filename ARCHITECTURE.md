@@ -76,11 +76,11 @@ by the code's *shape* (`tracking/__init__.py::classify_shape`):
 | `3S…`, `JJD…`, `CR…`/`LX…` (DHL Parcel barcode families) | `api-gw.dhlparcel.nl` + `mojdhl.pl` + `clientesparcel.dhl.es` + `www.dhl.de` | `tracking/gateway.py`, `tracking/mojdhl.py`, `tracking/iberia.py`, `tracking/paket.py` |
 | 10 digits with the Express check digit (a DHL Express AWB) | `dhle.dhl.com`, then `hamta.dhl.com` + `clientesparcel.dhl.es` | `tracking/express.py`, `tracking/hamta.py`, `tracking/iberia.py` |
 | 10 digits without it | `hamta.dhl.com` + `clientesparcel.dhl.es` | `tracking/hamta.py`, `tracking/iberia.py` |
-| Anything else | all five keyless backends that accept it, then `dhle.dhl.com` | all six |
+| Anything else | all six keyless backends that accept it (`track.dhlecommerce.co.uk` only for 14 digits), then `dhle.dhl.com` | all seven |
 
 **The keyless round.** `_KEYLESS_CHAIN` in `tracking/coordinator.py` lists the
 backends that are keyless and unrationed: the gateway, Mój DHL's public
-lookup, DHL eCommerce Iberia, DHL Freight Sweden and DHL Paket Germany's
+lookup, DHL eCommerce Iberia, DHL Freight Sweden, DHL eCommerce UK and DHL Paket Germany's
 by-number search (`tracking/paket.py` — the account source's endpoint without
 the `dhli` cookie, normalized by `normalize_parcel_de`; it only answers a
 German IP, so its first unreachable answer cancels its batch and takes it out
@@ -116,6 +116,21 @@ return trip. Depot scans carry code `ZZZ` or none at all, and the
 registration is a code-less scan with `SolutionCode: DOC`. Scan times stay
 offset-less local time; for picking the freshest backend they are read as
 UTC, an hour or two off at most.
+
+**DHL eCommerce UK is a page, read one GET per code.** DHL eCommerce UK
+(DHL Parcel UK) has no keyless JSON endpoint; `track.dhlecommerce.co.uk/?con=`
+answers a shipment number with a server-rendered page, and
+`tracking/ecommerce_uk.py::parse_tracking_page` reduces it to a small `raw`
+by its element ids: the headline, the progress-bar steps reached, the
+delivery message with the announced window, the expected date and the
+events table. Only 14-digit codes that reach the round with no other shape
+are sent, `DHL_ECOMMERCE_UK_MAX_PARALLEL_REQUESTS` at a time. A `404` and the
+"unable to find a match" page (no headline) are misses; a page whose
+headline names a different number is dropped; a non-HTML answer is an error,
+never a miss. Unmapped headline wording logs one WARNING and falls back to
+the newest mapped event, then the progress bar. Times are `Europe/London`.
+The page shows any shipment to anyone holding its number, so only the codes
+the user tracks are ever requested.
 
 **Mój DHL answers for more than Poland.** `mojdhl.pl`'s public
 `POST /shipment/status` is the lookup behind DHL Parcel Polska's tracking
@@ -281,6 +296,7 @@ custom_components/dhl/
     ├── hamta.py             hamta.dhl.com client + normalize_parcel_hamta
     ├── mojdhl.py            mojdhl.pl public lookup client + normalize_parcel_mojdhl
     ├── iberia.py            clientesparcel.dhl.es client + normalize_parcel_iberia
+    ├── ecommerce_uk.py      track.dhlecommerce.co.uk page parser + normalize_parcel_ecommerce_uk
     ├── budget.py            RequestBudget token bucket (Express only)
     ├── coordinator.py       poll loop, keyless round, Express queue/throttle, events
     └── parcels.py           per-backend dispatch, merge_parcels, sort, filters
@@ -687,7 +703,9 @@ from Home Assistant's country and language (`tracking/parcels.py::
 tracking_page_locale`) — set by the coordinator, not by the backend's
 normalizer — except when DHL Paket Germany decides the parcel: dhl.com's
 page needs an extra click for a German parcel, so the dhl.de link from
-`normalize_parcel_de` stays. The Express ePOD link stays in `raw`. A code DHL has not answered
+`normalize_parcel_de` stays — and except for DHL eCommerce UK, which
+dhl.com does not know, so its own `track.dhlecommerce.co.uk` link stays.
+The Express ePOD link stays in `raw`. A code DHL has not answered
 for yet (not fetched, or not found) has `raw: {}` — the placeholder the
 coordinator normalizes from is never published as if DHL had sent it.
 `delivery_window` is populated on both tracking backends. DHL gives a single
