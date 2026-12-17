@@ -326,6 +326,17 @@ implementing:
 | `api/parcels.py` (`normalize_parcel_unified`, `pick_shipment`) | **yes** |
 | `api/coordinator.py` (spaced sequential poll, 429 backoff, retention cap, events) | partly (the polling model is the scaffold's; the spacing and retention cap are DHL's terms) |
 
+*DHL eCommerce UK's `raw` is a subset of the page* — every other backend
+keeps the carrier's answer as `raw`; this one keeps a reduction of it, because
+the page carries personal data next to the status. The sender's reference and
+the signatory are never kept. Of the delivery message, only the "due to be
+delivered on …" part is kept (the same element shows "Signed for by <name>
+on …"). Headlines and event messages keep "Your shipment N (…)" and the
+phrase's key: the known lead it starts with, else its first lowercase words
+(at most four), which stops before a name. The unrecognised-status WARNING
+logs that key, never the carrier's text. Don't widen `raw` back to the page's
+full wording.
+
 ## Load-bearing tracking decisions — do not refactor away
 
 **The keyless backends are asked together and combined; Express is never one

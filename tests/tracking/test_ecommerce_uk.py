@@ -14,7 +14,12 @@ from custom_components.dhl.tracking.ecommerce_uk import (
     parse_tracking_page,
 )
 
-from .payloads import UK_CODE, ecommerce_uk_event, ecommerce_uk_page
+from .payloads import (
+    UK_CODE,
+    UK_OUT_FOR_DELIVERY_EVENTS,
+    ecommerce_uk_event,
+    ecommerce_uk_page,
+)
 
 UK_EVENTS_AT_DEPOT = [
     ecommerce_uk_event("16th December 2026", "08:32", "is at the delivery depot"),
@@ -34,7 +39,7 @@ def test_the_page_is_reduced_to_a_small_raw():
         "shipment_number": UK_CODE,
         "headline": f"Your shipment {UK_CODE} (1 parcel expected) is out for delivery",
         "delivery_message": (
-            "Your shipment is due to be delivered on Wednesday 16th December 2026"
+            "due to be delivered on Wednesday 16th December 2026"
             " between 14:31 and 15:31"
         ),
         "expected_delivery_date": "16/12/2026",
@@ -144,6 +149,81 @@ def test_an_unknown_headline_falls_back_to_the_newest_known_event_and_warns_once
     assert first["raw_status"] == "With a neighbour"
     warnings = [r for r in caplog.records if "is with a neighbour" in r.getMessage()]
     assert len(warnings) == 1
+
+
+def test_a_known_phrase_with_more_text_after_it_still_maps():
+    events = [
+        ecommerce_uk_event(
+            "16th December 2026", "12:40", "is delivered and signed for by A Person"
+        ),
+        *UK_OUT_FOR_DELIVERY_EVENTS,
+    ]
+    parcel = _parcel(
+        ecommerce_uk_page(
+            headline="is delivered and signed for by A Person",
+            steps_reached=4,
+            events=events,
+        )
+    )
+    assert parcel["status"] == ParcelStatus.DELIVERED
+    assert parcel["delivered_at"] == "2026-12-16T12:40:00+00:00"
+    assert parcel["raw_status"] == "Delivered"
+
+
+def test_a_phrase_only_starting_like_a_known_one_is_not_it():
+    parcel = _parcel(ecommerce_uk_page(headline="is deliveredness", steps_reached=0))
+    # Falls back to the newest known event, not to 'delivered'.
+    assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+
+
+def test_names_in_the_page_do_not_reach_raw_or_the_log(caplog):
+    events = [
+        ecommerce_uk_event("16th December 2026", "12:40", "was left with A Person"),
+        ecommerce_uk_event("16th December 2026", "12:39", "is delivered to A Person"),
+    ]
+    page = ecommerce_uk_page(
+        headline="was left with A Person",
+        delivery_message="Signed for by A Person on Wednesday 16th December 2026 at 12:40",
+        steps_reached=4,
+        events=events,
+    )
+    with caplog.at_level(logging.WARNING):
+        raw = parse_tracking_page(page, UK_CODE)
+        assert raw is not None
+        parcel = normalize_parcel_ecommerce_uk(raw, include_history=True)
+    assert "Person" not in repr(raw)
+    assert "Person" not in repr(parcel)
+    assert "Person" not in caplog.text
+    # Only "due to be delivered …" is kept from the delivery message.
+    assert raw["delivery_message"] is None
+    assert (
+        raw["headline"] == f"Your shipment {UK_CODE} (1 parcel expected) was left with"
+    )
+    assert raw["events"][1]["message"] == f"Your shipment {UK_CODE} is delivered"
+    assert parcel["status"] == ParcelStatus.DELIVERED
+    assert parcel["raw_status"] == "Was left with"
+    # The signed-for date is not read as a delivery window.
+    assert parcel["planned_from"] is None
+
+
+def test_an_unknown_phrase_is_keyed_by_its_first_few_lowercase_words(caplog):
+    page = ecommerce_uk_page(headline="could not be delivered today as nobody was in")
+    with caplog.at_level(logging.WARNING):
+        raw = parse_tracking_page(page, UK_CODE)
+        assert raw is not None
+        normalize_parcel_ecommerce_uk(raw)
+    assert raw["headline"].endswith("(1 parcel expected) could not be delivered")
+    assert "'could not be delivered'" in caplog.text
+    assert "nobody" not in caplog.text
+
+
+def test_an_unknown_phrase_starting_with_a_capital_has_an_empty_key():
+    raw = parse_tracking_page(ecommerce_uk_page(headline="Smith has it"), UK_CODE)
+    assert raw is not None
+    assert raw["headline"] == f"Your shipment {UK_CODE} (1 parcel expected)"
+    parcel = normalize_parcel_ecommerce_uk(raw)
+    assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+    assert parcel["raw_status"] is None
 
 
 def test_unknown_wording_everywhere_falls_back_to_the_progress_bar():
