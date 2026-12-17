@@ -1,5 +1,6 @@
-# Extract DHL Express air waybill numbers from incoming e-mail and register
-# them with `dhl.track_parcel`.
+# Extract DHL tracking codes from incoming e-mail and register them with
+# `dhl.track_parcel`: DHL Parcel barcodes (3S…, JJD…, CR…/LX…), 20-digit
+# DHL Paket numbers (00340…) and DHL Express air waybills.
 #
 # Requires a core IMAP config entry with "text" enabled under "message data".
 # Scope its search to DHL's sender: it otherwise fires on every incoming mail.
@@ -8,10 +9,11 @@
 # The regex has no backslashes on purpose: Jinja treats `\b` inside a string
 # literal as a backspace escape.
 
-alias: "DHL: track Express parcels from e-mail"
+alias: "DHL: track parcels from e-mail"
 description: >-
-  Listens to imap_content events and tracks DHL Express air waybill numbers
-  (10 digits with a valid mod-7 check digit) found in mails from DHL.
+  Listens to imap_content events and tracks DHL Parcel barcodes, DHL Paket
+  numbers and DHL Express air waybills (10 digits with a valid mod-7 check
+  digit) found in mails from DHL.
 mode: queued
 max: 10
 
@@ -27,6 +29,7 @@ variables:
   dhl_codes: >-
     {% set ns = namespace(out=[]) %}
     {% if 'dhl' in sender %}
+    {% set ns.out = content | upper | regex_findall('(?<![0-9A-Z])(?:3S[A-Z]{3}[0-9]{10}|JJD[0-9]{18,24}|(?:CR|LX)[0-9]{9}[A-Z]{2}|00340[0-9]{15})(?![0-9A-Z])') | unique | list %}
     {% for c in content | regex_findall('(?<![0-9A-Za-z])[1-9][0-9]{9}(?![0-9A-Za-z])') | unique %}
     {% if (c[:9] | int) % 7 == c[9] | int %}{% set ns.out = ns.out + [c] %}{% endif %}
     {% endfor %}

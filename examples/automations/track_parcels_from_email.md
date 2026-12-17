@@ -1,7 +1,7 @@
-# Track DHL Express parcels from e-mail
+# Track DHL parcels from e-mail
 
-[`track_parcels_from_email.yaml`](track_parcels_from_email.yaml) reads the air
-waybill number out of DHL's notification mails and calls `dhl.track_parcel`.
+[`track_parcels_from_email.yaml`](track_parcels_from_email.yaml) reads the tracking
+code out of DHL's notification mails and calls `dhl.track_parcel`.
 
 ## Setup
 
@@ -16,6 +16,12 @@ waybill number out of DHL's notification mails and calls `dhl.track_parcel`.
 
 ## What it matches
 
-Only mails whose sender contains `dhl`, and only 10-digit numbers that do not
-start with 0 and pass the Express check digit (first nine digits modulo 7 =
-last digit). Other DHL number formats are not matched.
+Only mails whose sender contains `dhl`, and only these codes:
+
+- DHL Parcel barcodes: `3S…`, `JJD…`, `CR…`/`LX…`
+- 20-digit DHL Paket numbers starting with `00340`
+- DHL Express air waybills: 10 digits that do not start with 0 and pass the
+  Express check digit (first nine digits modulo 7 = last digit)
+
+An Express code refreshes roughly every 40 minutes, so it can show `unknown`
+for a while after it is added.
