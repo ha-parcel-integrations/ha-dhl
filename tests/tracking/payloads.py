@@ -279,3 +279,86 @@ def iberia_shipment(
         "LastIncidence": "RS",
         **fields,
     }
+
+
+# DHL eCommerce UK: the tracking page's markup, trimmed to the parts the parser
+# reads and copied from a real page (2026-12-16) with the number and the
+# sender's reference replaced.
+UK_CODE = "60100000000001"
+
+_UK_STEPS = ("Collected", "At sortation facility", "In transit", "Delivered")
+_UK_STEP_IDS = ("Collected", "AtSortationFacility", "InTransit", "Delivered")
+
+
+def ecommerce_uk_event(day: str, at: str, phrase: str, code: str = UK_CODE) -> tuple:
+    """One row of the page's events table: ``(date, time, message)``."""
+    return (day, at, f"Your shipment {code} {phrase}")
+
+
+UK_OUT_FOR_DELIVERY_EVENTS = [
+    ecommerce_uk_event("16th December 2026", "08:52", "is out for delivery"),
+    ecommerce_uk_event("16th December 2026", "08:32", "is at the delivery depot"),
+    ecommerce_uk_event("15th December 2026", "18:08", "has been collected"),
+]
+
+
+def ecommerce_uk_page(
+    code: str = UK_CODE,
+    *,
+    headline: str | None = "is out for delivery",
+    delivery_message: str | None = (
+        "Your shipment is due to be delivered on Wednesday 16th December 2026"
+        " between 14:31 and 15:31"
+    ),
+    expected_date: str | None = "16/12/2026",
+    steps_reached: int = 3,
+    events: list[tuple] | None = None,
+) -> str:
+    """Build a tracking page; ``headline=None`` is the "unable to find a match" page."""
+    events = UK_OUT_FOR_DELIVERY_EVENTS if events is None else events
+    if headline is None:
+        return (
+            '<div id="MainContent_psTrackMyParcel_ctl01" class="alert alert-info">'
+            " We are unable to find a match for the shipment number you have"
+            " entered. </div>"
+        )
+    steps = "".join(
+        f'<li id="MainContent_psTrackMyParcel_LO_02_liTrackingStatus{step_id}"'
+        f' class="step{i + 1}{" selected" if i < steps_reached else ""}">{name}</li>'
+        for i, (step_id, name) in enumerate(zip(_UK_STEP_IDS, _UK_STEPS, strict=True))
+    )
+    secondary = (
+        '<div id="MainContent_psTrackMyParcel_LO_02_pnlSecondaryDesc"'
+        ' style="padding-bottom:10px;padding-top:10px;">\n\t'
+        f"                                {delivery_message}\n"
+        "                             </div>"
+        if delivery_message
+        else ""
+    )
+    expected = (
+        '<p id="MainContent_psTrackMyParcel_LO_02_pExpectedDeliveryDate">\n'
+        "                                    Expected delivery date:\n"
+        f"                                    {expected_date}\n"
+        "                                </p>"
+        if expected_date
+        else ""
+    )
+    rows = "".join(
+        "<tr>\n"
+        f'    <td nowrap="nowrap">\n        {day}\n    </td>\n'
+        f'    <td nowrap="nowrap">\n        {at}\n    </td>\n'
+        f"    <td>\n        {message}\n    </td>\n"
+        "</tr>\n"
+        for day, at, message in events
+    )
+    return (
+        f'<ul style="display: none;">{steps}</ul>'
+        '<div id="MainContent_psTrackMyParcel_divStatus" class="container theme noMargin">'
+        '<div class="row"><div class="form-group col-md-12">'
+        f"<h3>Your shipment {code} (1 parcel expected) {headline}</h3>"
+        '<div id="MainContent_psTrackMyParcel_LO_02_pnlReferenceDesc">'
+        "<strong>Sender&#8217;s reference: </strong>EXAMPLE-REF</div>"
+        f"{secondary}</div></div></div>{expected}"
+        "<table><tbody><tr><td>Date</td><td>Time</td><td>Message</td></tr>"
+        f"{rows}</tbody></table>"
+    )

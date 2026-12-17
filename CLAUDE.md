@@ -3,7 +3,7 @@
 Home Assistant custom integration for **DHL**: an `account` source (DHL Paket
 Germany, DHL Parcel Polska — a logged-in inbox) and a `tracking` source (keyless
 lookups asked together and combined — the DHL Parcel gateway, Mój DHL, DHL
-eCommerce Iberia, DHL Freight Sweden, DHL Paket Germany — plus DHL Express, all code-based, no
+eCommerce Iberia, DHL Freight Sweden, DHL eCommerce UK, DHL Paket Germany — plus DHL Express, all code-based, no
 account), and
 an `api` source (DHL's official Unified tracking API on the user's own key,
 code-based). Distributed via HACS; not part of HA core. One carrier in the
@@ -316,6 +316,7 @@ implementing:
 | `tracking/hamta.py` (client + `normalize_parcel_hamta`) | **yes** |
 | `tracking/mojdhl.py` (client + `normalize_parcel_mojdhl`; reuses the PL Altcha solver and status map) | **yes** |
 | `tracking/iberia.py` (client + `normalize_parcel_iberia`) | **yes** |
+| `tracking/ecommerce_uk.py` (page parser, client + `normalize_parcel_ecommerce_uk`) | **yes** |
 | `tracking/paket.py` (client only; normalized by the account's `normalize_parcel_de`) | **yes** |
 | `tracking/budget.py` (`RequestBudget` token bucket) | no |
 | `tracking/coordinator.py` (routing, Express queue/throttle, events) | no |
@@ -325,10 +326,21 @@ implementing:
 | `api/parcels.py` (`normalize_parcel_unified`, `pick_shipment`) | **yes** |
 | `api/coordinator.py` (spaced sequential poll, 429 backoff, retention cap, events) | partly (the polling model is the scaffold's; the spacing and retention cap are DHL's terms) |
 
+*DHL eCommerce UK's `raw` is a subset of the page* — every other backend
+keeps the carrier's answer as `raw`; this one keeps a reduction of it, because
+the page carries personal data next to the status. The sender's reference and
+the signatory are never kept. Of the delivery message, only the "due to be
+delivered on …" part is kept (the same element shows "Signed for by <name>
+on …"). Headlines and event messages keep "Your shipment N (…)" and the
+phrase's key: the known lead it starts with, else its first lowercase words
+(at most four), which stops before a name. The unrecognised-status WARNING
+logs that key, never the carrier's text. Don't widen `raw` back to the page's
+full wording.
+
 ## Load-bearing tracking decisions — do not refactor away
 
 **The keyless backends are asked together and combined; Express is never one
-of them.** `_KEYLESS_CHAIN` (gateway, Mój DHL, Iberia, Hamta, Paket) runs in parallel
+of them.** `_KEYLESS_CHAIN` (gateway, Mój DHL, Iberia, Hamta, Paket, eCommerce UK) runs in parallel
 every poll. **Do not go back to first-answer-wins**: one parcel crosses
 networks — a German Weltpaket shows only its announcement on the gateway and
 its delivery on Iberia — so while a code's answers show no more than
@@ -349,6 +361,13 @@ for Express codes must too.
 answer whose `ExpeditionNumber` is not the code asked, treats `204`/`409` as
 not found and a non-JSON `200` (its firewall) as an error, and never sends an
 empty number — Iberia answers that with someone else's parcel.
+
+**DHL eCommerce UK's answer is bound to its headline.** It is a scraped
+page, not an API: `parse_tracking_page` returns `None` for the "unable to
+find a match" page and for a headline naming another number, and
+`async_fetch_ecommerce_uk` treats a non-HTML answer as an error. Only
+14-digit codes of no other shape are sent. Its `url` is kept (dhl.com does
+not know these shipments) — don't fold it back into the dhl.com override.
 
 **Mój DHL's `422` fails the whole batch.** One number its validator rejects
 (anything under 11 characters, or malformed) turns the entire
