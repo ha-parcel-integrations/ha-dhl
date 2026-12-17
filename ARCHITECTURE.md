@@ -127,8 +127,11 @@ events table. Only 14-digit codes that reach the round with no other shape
 are sent, `DHL_ECOMMERCE_UK_MAX_PARALLEL_REQUESTS` at a time. A `404` and the
 "unable to find a match" page (no headline) are misses; a page whose
 headline names a different number is dropped; a non-HTML answer is an error,
-never a miss. Unmapped headline wording logs one WARNING and falls back to
-the newest mapped event, then the progress bar. Times are `Europe/London`.
+never a miss. Wording is matched on how it starts, so text after a known
+phrase does not change the status; unmapped wording logs one WARNING (its
+first few lowercase words, never the full text) and falls back to the
+newest mapped event, then the progress bar. `raw` keeps no names: see
+CLAUDE.md, *DHL eCommerce UK's `raw` is a subset of the page*. Times are `Europe/London`.
 The page shows any shipment to anyone holding its number, so only the codes
 the user tracks are ever requested.
 

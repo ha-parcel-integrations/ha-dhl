@@ -41,14 +41,26 @@ _TIMEOUT = aiohttp.ClientTimeout(total=DHL_ECOMMERCE_UK_REQUEST_TIMEOUT_SECONDS)
 # Every time on the page is UK wall time.
 UK_ZONE = ZoneInfo("Europe/London")
 
-# What follows "Your shipment <number>" in a headline or an event, as seen on
-# real parcels. Anything else is mapped to 'unknown' with a one-shot warning.
-_PHRASES: dict[str, ParcelStatus] = {
-    "has been collected": ParcelStatus.IN_TRANSIT,
-    "is at the delivery depot": ParcelStatus.IN_TRANSIT,
-    "is out for delivery": ParcelStatus.OUT_FOR_DELIVERY,
-    "is delivered": ParcelStatus.DELIVERED,
-}
+# How what follows "Your shipment <number>" starts, in a headline or an event,
+# as seen on real parcels. Matched on the start, so text the page adds after
+# it (such as who signed) does not change the status. Anything else is mapped
+# to 'unknown' with a one-shot warning.
+_PHRASES: tuple[tuple[str, ParcelStatus], ...] = (
+    ("has been collected", ParcelStatus.IN_TRANSIT),
+    ("is at the delivery depot", ParcelStatus.IN_TRANSIT),
+    ("is out for delivery", ParcelStatus.OUT_FOR_DELIVERY),
+    ("is delivered", ParcelStatus.DELIVERED),
+)
+
+# An unrecognised phrase is kept as its leading lowercase words only, at most
+# this many: enough to tell wordings apart, and it stops before a name, a
+# number or a date.
+_KEY_MAX_WORDS = 4
+_KEY_WORD_RE = re.compile(r"[a-z][a-z'-]*")
+
+# The only part of the delivery message that is kept. The page puts other
+# things in the same place, such as "Signed for by <name> on …".
+_DUE_RE = re.compile(r"\bdue to be delivered\b.*", re.IGNORECASE)
 
 # The progress bar's steps, in order; the last ``selected`` one is reached.
 _DELIVERED_STEP = "Delivered"
@@ -113,20 +125,21 @@ def parse_tracking_page(page: str, code: str) -> dict | None:
     if echoed is None or echoed.group(1) != code:
         return None
     secondary = _SECONDARY_RE.search(page)
+    due = _DUE_RE.search(_text(secondary.group(1))) if secondary else None
     expected = _EXPECTED_DATE_RE.search(page)
     expected_date = _text(expected.group(1)) if expected else ""
     expected_date = expected_date.removeprefix("Expected delivery date:").strip()
     return {
         "shipment_number": code,
-        "headline": headline,
-        "delivery_message": _text(secondary.group(1)) if secondary else None,
+        "headline": _reduced(headline),
+        "delivery_message": due.group(0) if due else None,
         "expected_delivery_date": expected_date or None,
         "steps_reached": [
             _text(name) for selected, name in _STEP_RE.findall(page) if selected
         ],
         # Newest first, as the page lists them.
         "events": [
-            {"date": _text(day), "time": _text(at), "message": _text(message)}
+            {"date": _text(day), "time": _text(at), "message": _reduced(_text(message))}
             for day, at, message in _EVENT_ROW_RE.findall(page)
         ],
     }
@@ -190,16 +203,48 @@ def _phrase(message: str) -> str:
     return _SHIPMENT_PREFIX.sub("", message).strip()
 
 
+def _known(phrase: str) -> tuple[str, ParcelStatus] | None:
+    """The ``_PHRASES`` entry ``phrase`` starts with, on a word boundary."""
+    lowered = phrase.lower()
+    for lead, status in _PHRASES:
+        if lowered == lead or (
+            lowered.startswith(lead) and not lowered[len(lead)].isalnum()
+        ):
+            return lead, status
+    return None
+
+
+def _key(phrase: str) -> str:
+    """A stable, name-free key for ``phrase``: the known lead, else its first lowercase words."""
+    known = _known(phrase)
+    if known is not None:
+        return known[0]
+    words: list[str] = []
+    for word in phrase.split()[:_KEY_MAX_WORDS]:
+        if not _KEY_WORD_RE.fullmatch(word):
+            break
+        words.append(word)
+    return " ".join(words)
+
+
+def _reduced(message: str) -> str:
+    """Keep ``Your shipment N (…)`` and the phrase's key; drop the carrier's other words."""
+    echoed = _SHIPMENT_PREFIX.match(message)
+    lead = echoed.group(0).strip() if echoed else ""
+    return " ".join(part for part in (lead, _key(_phrase(message))) if part)
+
+
 def _map_phrase(phrase: str) -> ParcelStatus:
-    status = _PHRASES.get(phrase.lower())
-    if status is not None:
-        return status
-    if phrase not in _warned:
-        _warned.add(phrase)
+    known = _known(phrase)
+    if known is not None:
+        return known[1]
+    key = _key(phrase)
+    if key not in _warned:
+        _warned.add(key)
         _LOGGER.warning(
-            "DHL eCommerce UK reported an unrecognised status (%r) — it is "
-            "mapped to 'unknown'. Please report this: %s",
-            phrase,
+            "DHL eCommerce UK reported an unrecognised status (starting %r) — "
+            "it is mapped to 'unknown'. Please report this: %s",
+            key,
             NEW_ISSUE_URL,
         )
     return ParcelStatus.UNKNOWN
