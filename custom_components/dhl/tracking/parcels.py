@@ -29,6 +29,7 @@ from ..const import (
     DHL_TRACKING_PAGE_URL,
     HISTORY_MAX_EVENTS,
 )
+from .ecommerce_uk import normalize_parcel_ecommerce_uk
 from .express import normalize_parcel_express
 from .gateway import normalize_parcel_gateway
 from .hamta import normalize_parcel_hamta
@@ -44,6 +45,7 @@ _NORMALIZERS = {
     "mojdhl": normalize_parcel_mojdhl,
     "iberia": normalize_parcel_iberia,
     "paket": normalize_parcel_de,
+    "ecommerce_uk": normalize_parcel_ecommerce_uk,
 }
 
 # Fields one backend may lack and another one fill in. Status, dates and the

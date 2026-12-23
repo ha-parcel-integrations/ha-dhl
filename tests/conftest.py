@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.plugins import hass  # noqa: F401
 
 from custom_components.dhl.account.countries import de, pl
 from custom_components.dhl.account.countries.de import session
-from custom_components.dhl.tracking import iberia
+from custom_components.dhl.tracking import ecommerce_uk, iberia
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +39,17 @@ def reset_one_shot_warnings():
     session._client_retirement_warned = False
     pl._unmapped_status_logged.clear()
     iberia._warned.clear()
+    ecommerce_uk._warned.clear()
+
+
+@pytest.fixture(autouse=True)
+def fetch_ecommerce_uk():
+    """Keep DHL eCommerce UK offline; a test sets ``return_value`` to use it."""
+    with patch(
+        "custom_components.dhl.tracking.coordinator.async_fetch_ecommerce_uk",
+        AsyncMock(return_value={}),
+    ) as mock:
+        yield mock
 
 
 @pytest.fixture(autouse=True)
