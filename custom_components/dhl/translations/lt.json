@@ -239,7 +239,8 @@
       "parcel_delivered": "Siunta buvo pristatyta",
       "parcel_delivery_time_changed": "Numatomas siuntos pristatymo laikas pasikeitė",
       "outgoing_parcel_status_changed": "Išsiunčiamos siuntos būsena pasikeitė",
-      "outgoing_parcel_delivered": "Išsiunčiama siunta buvo pristatyta"
+      "outgoing_parcel_delivered": "Išsiunčiama siunta buvo pristatyta",
+      "letter_announced": "Pranešta apie laišką"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Siunta {barcode}"
+      },
+      "letters": {
+        "name": "Praneštieji laiškai",
+        "unit_of_measurement": "laiškai"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Laiškas {date} ({number})"
       }
     }
   },

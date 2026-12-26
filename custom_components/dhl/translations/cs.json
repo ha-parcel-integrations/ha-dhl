@@ -239,7 +239,8 @@
       "parcel_delivered": "Zásilka byla doručena",
       "parcel_delivery_time_changed": "Očekávaný čas doručení zásilky se změnil",
       "outgoing_parcel_status_changed": "Stav odchozí zásilky se změnil",
-      "outgoing_parcel_delivered": "Odchozí zásilka byla doručena"
+      "outgoing_parcel_delivered": "Odchozí zásilka byla doručena",
+      "letter_announced": "Byl ohlášen dopis"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Zásilka {barcode}"
+      },
+      "letters": {
+        "name": "Ohlášené dopisy",
+        "unit_of_measurement": "dopisy"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Dopis {date} ({number})"
       }
     }
   },

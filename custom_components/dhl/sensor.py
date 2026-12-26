@@ -13,13 +13,14 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import DHLAnyCoordinator, DHLConfigEntry
+from .account.coordinator import DHLCoordinator
 from .account.parcels import parse_iso
 from .const import DOMAIN, ParcelStatus
 from .device import attribution, build_device_info
@@ -60,6 +61,7 @@ async def async_setup_entry(
         f"{entry_id}_outgoing_delivered_parcels",
         f"{entry_id}_last_update",
         f"{entry_id}_next_update",
+        f"{entry_id}_letters",
     }
     for entity_entry in er.async_entries_for_config_entry(registry, entry_id):
         if (
@@ -88,8 +90,41 @@ async def async_setup_entry(
     entities.append(DHLOutgoingDeliveredSensor(coordinator, entry))
     entities.append(DHLLastUpdateSensor(coordinator, entry))
     entities.append(DHLNextUpdateSensor(coordinator, entry))
+    letters_added = bool(getattr(coordinator, "letters_active", False))
+    if letters_added:
+        entities.append(DHLLettersSensor(coordinator, entry))
 
     async_add_entities(entities)
+
+    if isinstance(coordinator, DHLCoordinator):
+        _follow_letters(hass, entry, coordinator, async_add_entities, letters_added)
+
+
+def _follow_letters(
+    hass: HomeAssistant,
+    entry: DHLConfigEntry,
+    coordinator: DHLCoordinator,
+    async_add_entities: AddEntitiesCallback,
+    added: bool,
+) -> None:
+    """Add the letters sensor once the service shows up, remove it once it is off."""
+    registry = er.async_get(hass)
+    unique_id = f"{entry.entry_id}_letters"
+    state = {"added": added}
+
+    @callback
+    def _sync() -> None:
+        if coordinator.letters_active:
+            if not state["added"]:
+                state["added"] = True
+                async_add_entities([DHLLettersSensor(coordinator, entry)])
+        elif coordinator.letters_fetched:
+            state["added"] = False
+            if entity_id := registry.async_get_entity_id("sensor", DOMAIN, unique_id):
+                registry.async_remove(entity_id)
+
+    _sync()
+    entry.async_on_unload(coordinator.async_add_listener(_sync))
 
 
 class DHLIncomingParcelsSensor(CoordinatorEntity[DHLAnyCoordinator], SensorEntity):
@@ -452,4 +487,42 @@ class DHLNextUpdateSensor(CoordinatorEntity[DHLAnyCoordinator], SensorEntity):
         return {
             "poll_paused": self._entry.pref_disable_polling
             or self.coordinator.update_interval is None
+        }
+
+
+class DHLLettersSensor(CoordinatorEntity[DHLAnyCoordinator], SensorEntity):
+    """Letters Deutsche Post announced that are still on their way (Germany).
+
+    Only added when the account has Briefankündigung switched on.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "letters"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset({"letters", "previous_letters"})
+
+    def __init__(self, coordinator: DHLAnyCoordinator, entry: ConfigEntry) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_letters"
+        self._attr_device_info = build_device_info(entry)
+        self._attr_attribution = attribution(entry)
+
+    @property
+    def _letters(self) -> list[dict]:
+        return getattr(self.coordinator, "letters", [])
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of letters still on their way."""
+        return sum(1 for letter in self._letters if letter["current"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Upcoming letters, and those of the past days DHL still lists."""
+        return {
+            "letters": [letter for letter in self._letters if letter["current"]],
+            "previous_letters": [
+                letter for letter in self._letters if not letter["current"]
+            ],
         }

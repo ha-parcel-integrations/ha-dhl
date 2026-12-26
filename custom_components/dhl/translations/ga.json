@@ -239,7 +239,8 @@
       "parcel_delivered": "Seachadadh pacáiste",
       "parcel_delivery_time_changed": "D'athraigh am seachadta measta pacáiste",
       "outgoing_parcel_status_changed": "D'athraigh stádas beart amach",
-      "outgoing_parcel_delivered": "Seachadadh beart amach"
+      "outgoing_parcel_delivered": "Seachadadh beart amach",
+      "letter_announced": "Fógraíodh litir"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Pacáiste {barcode}"
+      },
+      "letters": {
+        "name": "Litreacha fógartha",
+        "unit_of_measurement": "litreacha"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Litir {date} ({number})"
       }
     }
   },

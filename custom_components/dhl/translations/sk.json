@@ -239,7 +239,8 @@
       "parcel_delivered": "Zásielka bola doručená",
       "parcel_delivery_time_changed": "Očakávaný čas doručenia zásielky sa zmenil",
       "outgoing_parcel_status_changed": "Stav odchádzajúcej zásielky sa zmenil",
-      "outgoing_parcel_delivered": "Odchádzajúca zásielka bola doručená"
+      "outgoing_parcel_delivered": "Odchádzajúca zásielka bola doručená",
+      "letter_announced": "Bol ohlásený list"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Zásielka {barcode}"
+      },
+      "letters": {
+        "name": "Ohlásené listy",
+        "unit_of_measurement": "listy"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "List {date} ({number})"
       }
     }
   },

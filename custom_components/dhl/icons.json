@@ -45,6 +45,14 @@
       },
       "parcel": {
         "default": "mdi:package-variant-closed"
+      },
+      "letters": {
+        "default": "mdi:email-multiple-outline"
+      }
+    },
+    "image": {
+      "letter": {
+        "default": "mdi:email-outline"
       }
     }
   }

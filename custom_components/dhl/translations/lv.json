@@ -239,7 +239,8 @@
       "parcel_delivered": "Paka tika piegādāta",
       "parcel_delivery_time_changed": "Pakas paredzamais piegādes laiks ir mainījies",
       "outgoing_parcel_status_changed": "Izejošās pakas statuss ir mainījies",
-      "outgoing_parcel_delivered": "Izejošā paka tika piegādāta"
+      "outgoing_parcel_delivered": "Izejošā paka tika piegādāta",
+      "letter_announced": "Tika paziņots par vēstuli"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Paka {barcode}"
+      },
+      "letters": {
+        "name": "Paziņotās vēstules",
+        "unit_of_measurement": "vēstules"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Vēstule {date} ({number})"
       }
     }
   },

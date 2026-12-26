@@ -197,6 +197,16 @@ is the name in the link of the pickup event** (parsed from the link text, addres
 left off), and stays set after collection. Keep `const.py`'s `CAPABILITIES_BY_VARIANT["Account"]` in sync if that
 changes.
 
+**Letters (Briefankündigung) never fail the parcel poll, and never publish
+their photo id.** `_async_update_letters` runs after the parcels, at most
+every 30 minutes, and swallows every error; its request has its own path that
+never refreshes the token on a 401 and never logs a body. The photo URL's id
+is the AES-GCM key source, so attributes, events, logs and diagnostics carry
+only its SHA-256 prefix. The
+populated `currentAdvice` shape and the grant/decrypt path are unconfirmed and
+warn once; the grant and photos only go to `DHL_DE_LETTERS_IMAGE_HOST`. See
+ARCHITECTURE.md's "Letter announcements".
+
 **Do not design toward folding in `ha-dhl-nl`.** It is a separate released repo
 on a different backend. Folding it in as `account/countries/nl/` is a later
 repo-consolidation decision, and NL's auth model shares nothing with DE's — no

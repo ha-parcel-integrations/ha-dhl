@@ -239,7 +239,8 @@
       "parcel_delivered": "Uma encomenda foi entregue",
       "parcel_delivery_time_changed": "A hora de entrega prevista de uma encomenda mudou",
       "outgoing_parcel_status_changed": "O estado de uma encomenda de saída mudou",
-      "outgoing_parcel_delivered": "Uma encomenda de saída foi entregue"
+      "outgoing_parcel_delivered": "Uma encomenda de saída foi entregue",
+      "letter_announced": "Foi anunciada uma carta"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Encomenda {barcode}"
+      },
+      "letters": {
+        "name": "Cartas anunciadas",
+        "unit_of_measurement": "cartas"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Carta {date} ({number})"
       }
     }
   },

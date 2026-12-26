@@ -239,7 +239,8 @@
       "parcel_delivered": "Ένα δέμα παραδόθηκε",
       "parcel_delivery_time_changed": "Ο αναμενόμενος χρόνος παράδοσης ενός δέματος άλλαξε",
       "outgoing_parcel_status_changed": "Η κατάσταση ενός εξερχόμενου δέματος άλλαξε",
-      "outgoing_parcel_delivered": "Ένα εξερχόμενο δέμα παραδόθηκε"
+      "outgoing_parcel_delivered": "Ένα εξερχόμενο δέμα παραδόθηκε",
+      "letter_announced": "Αναγγέλθηκε μια επιστολή"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Δέμα {barcode}"
+      },
+      "letters": {
+        "name": "Αναγγελθείσες επιστολές",
+        "unit_of_measurement": "επιστολές"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Επιστολή {date} ({number})"
       }
     }
   },

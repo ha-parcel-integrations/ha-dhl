@@ -239,7 +239,8 @@
       "parcel_delivered": "Посилку доставлено",
       "parcel_delivery_time_changed": "Очікуваний час доставки посилки змінився",
       "outgoing_parcel_status_changed": "Статус вихідної посилки змінився",
-      "outgoing_parcel_delivered": "Вихідну посилку доставлено"
+      "outgoing_parcel_delivered": "Вихідну посилку доставлено",
+      "letter_announced": "Анонсовано лист"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Посилка {barcode}"
+      },
+      "letters": {
+        "name": "Анонсовані листи",
+        "unit_of_measurement": "листи"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Лист {date} ({number})"
       }
     }
   },

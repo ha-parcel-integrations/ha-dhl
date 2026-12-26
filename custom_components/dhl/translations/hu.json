@@ -239,7 +239,8 @@
       "parcel_delivered": "Egy csomagot kézbesítettek",
       "parcel_delivery_time_changed": "Egy csomag várható kézbesítési ideje megváltozott",
       "outgoing_parcel_status_changed": "Egy feladott csomag állapota megváltozott",
-      "outgoing_parcel_delivered": "Egy feladott csomag kézbesítve lett"
+      "outgoing_parcel_delivered": "Egy feladott csomag kézbesítve lett",
+      "letter_announced": "Levelet jelentettek be"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Csomag {barcode}"
+      },
+      "letters": {
+        "name": "Bejelentett levelek",
+        "unit_of_measurement": "levél"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Levél {date} ({number})"
       }
     }
   },

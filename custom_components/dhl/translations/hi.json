@@ -239,7 +239,8 @@
       "parcel_delivered": "एक पार्सल डिलीवर हो गया",
       "parcel_delivery_time_changed": "किसी पार्सल के अनुमानित डिलीवरी समय में बदलाव हुआ",
       "outgoing_parcel_status_changed": "किसी भेजे जाने वाले पार्सल की स्थिति बदली",
-      "outgoing_parcel_delivered": "एक भेजा गया पार्सल डिलीवर हुआ"
+      "outgoing_parcel_delivered": "एक भेजा गया पार्सल डिलीवर हुआ",
+      "letter_announced": "एक पत्र की घोषणा हुई"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "पार्सल {barcode}"
+      },
+      "letters": {
+        "name": "घोषित पत्र",
+        "unit_of_measurement": "पत्र"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "पत्र {date} ({number})"
       }
     }
   },

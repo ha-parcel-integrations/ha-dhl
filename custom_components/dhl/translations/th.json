@@ -239,7 +239,8 @@
       "parcel_delivered": "พัสดุถูกจัดส่งแล้ว",
       "parcel_delivery_time_changed": "เวลาจัดส่งโดยประมาณของพัสดุเปลี่ยนแปลง",
       "outgoing_parcel_status_changed": "สถานะของพัสดุขาออกเปลี่ยนไป",
-      "outgoing_parcel_delivered": "พัสดุขาออกถูกจัดส่งแล้ว"
+      "outgoing_parcel_delivered": "พัสดุขาออกถูกจัดส่งแล้ว",
+      "letter_announced": "มีการแจ้งจดหมายล่วงหน้า"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "พัสดุ {barcode}"
+      },
+      "letters": {
+        "name": "จดหมายที่แจ้งล่วงหน้า",
+        "unit_of_measurement": "ฉบับ"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "จดหมาย {date} ({number})"
       }
     }
   },

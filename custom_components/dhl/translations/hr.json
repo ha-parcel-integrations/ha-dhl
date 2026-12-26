@@ -239,7 +239,8 @@
       "parcel_delivered": "Paket je dostavljen",
       "parcel_delivery_time_changed": "Očekivano vrijeme dostave paketa se promijenilo",
       "outgoing_parcel_status_changed": "Status odlaznog paketa se promijenio",
-      "outgoing_parcel_delivered": "Odlazni paket je dostavljen"
+      "outgoing_parcel_delivered": "Odlazni paket je dostavljen",
+      "letter_announced": "Najavljeno je pismo"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Paket {barcode}"
+      },
+      "letters": {
+        "name": "Najavljena pisma",
+        "unit_of_measurement": "pisma"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Pismo {date} ({number})"
       }
     }
   },

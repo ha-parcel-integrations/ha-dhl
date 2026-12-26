@@ -239,7 +239,8 @@
       "parcel_delivered": "En pakke blev leveret",
       "parcel_delivery_time_changed": "En pakkes forventede leveringstid ændrede sig",
       "outgoing_parcel_status_changed": "En udgående pakkes status ændrede sig",
-      "outgoing_parcel_delivered": "En udgående pakke blev leveret"
+      "outgoing_parcel_delivered": "En udgående pakke blev leveret",
+      "letter_announced": "Et brev blev varslet"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Pakke {barcode}"
+      },
+      "letters": {
+        "name": "Varslede breve",
+        "unit_of_measurement": "breve"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Brev {date} ({number})"
       }
     }
   },

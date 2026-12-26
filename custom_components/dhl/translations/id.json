@@ -239,7 +239,8 @@
       "parcel_delivered": "Paket telah terkirim",
       "parcel_delivery_time_changed": "Perkiraan waktu pengiriman paket berubah",
       "outgoing_parcel_status_changed": "Status paket keluar berubah",
-      "outgoing_parcel_delivered": "Paket keluar telah dikirim"
+      "outgoing_parcel_delivered": "Paket keluar telah dikirim",
+      "letter_announced": "Sebuah surat diumumkan"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Paket {barcode}"
+      },
+      "letters": {
+        "name": "Surat yang diumumkan",
+        "unit_of_measurement": "surat"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Surat {date} ({number})"
       }
     }
   },

@@ -265,6 +265,7 @@ custom_components/dhl/
 ├── button.py              refresh button
 ├── calendar.py            read-only deliveries calendar
 ├── device_tracker.py      van tracker per parcel (live_tracking, Germany account only)
+├── image.py               envelope photo per announced letter (Germany account only)
 ├── services.py            dhl.track_parcel / untrack_parcel / update_contents (every source)
 ├── device.py / device_trigger.py / diagnostics.py
 ├── account/
@@ -272,7 +273,8 @@ custom_components/dhl/
 │   ├── coordinator.py     poll loop, by-number merge, in/outgoing split, events
 │   ├── parcels.py         per-country dispatch (normalize_parcel, is_outgoing), sort, filters
 │   └── countries/
-│       ├── de/            transport, ladder mapping, normalize_parcel_de, session (OIDC)
+│       ├── de/            transport, ladder mapping, normalize_parcel_de, session (OIDC),
+│       │                  letters (Briefankündigung parsing, photo token + decryption)
 │       └── pl/             transport, status maps, normalize_parcel_pl, session (Altcha/SMS)
 └── tracking/
     ├── __init__.py         shape classification + code routing
@@ -293,9 +295,10 @@ custom_components/dhl/
 
 `PLATFORMS` is `[Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR]` for
 every entry; a German account entry loads `PLATFORMS_DE_ACCOUNT`, which adds
-`Platform.DEVICE_TRACKER` (`__init__._platforms`). No other entry has a live
-position, so none other loads the tracker platform, and `device_tracker.py`
-reads `DHLCoordinator.live` directly.
+`Platform.DEVICE_TRACKER` and `Platform.IMAGE` (`__init__._platforms`). No
+other entry has a live position or announced letters, so none other loads
+those platforms, and `device_tracker.py`/`image.py` read `DHLCoordinator`
+directly.
 
 ## Authentication
 
@@ -614,6 +617,55 @@ remaining unconfirmed piece is Versand-HA's report that the *anonymous*
 by-piececode search returns `ANKOMMEND` unconditionally; our by-number path
 uses the same params but is authenticated, so whether it shares the quirk is
 still open.
+
+## Letter announcements (Briefankündigung)
+
+A German account can also list the letters Deutsche Post announced: one
+envelope photo and a date per letter, no tracking number, no status, no sender.
+They are never parcels, so they live beside the parcel lists
+(`DHLCoordinator.letters`) and never touch the parcel contract.
+
+- **Fetched after the parcels, at most every 30 minutes
+  (`DHL_DE_LETTERS_INTERVAL_MINUTES`), and never fails the poll.**
+  `_async_update_letters` catches everything: DEBUG for an account that has
+  never shown the service (it must not be warned on every restart), one
+  WARNING per run once it has. A failure keeps the last list. The throttle
+  keeps the 2-minute live tier from asking for a list that changes daily.
+- **Its own request path, not `_async_request`.** The parcel calls just proved
+  the token, so a 401 here is this endpoint's answer and never forces an OIDC
+  refresh; and its body can hold photo URLs and the grant token, so a non-JSON
+  answer logs only status, content type and type name, under its own one-shot
+  flag. No redirects are followed, on this call or on the photo host.
+- **Shown only with `serviceState.contractState` `ACTIVE`**, the one value seen.
+  Another value warns once with the value. `sensor.py` follows the coordinator:
+  the letters sensor is added once the service shows up and removed from the
+  registry once a fetch says it is off.
+- **`currentAdvice` is what is on its way, `oldAdvices` the past days.** Only an
+  empty `currentAdvice` has been seen (issue #57); `oldAdvices` is grouped by
+  `date` (`DD.MM.YYYY`). `currentAdvice` is read in both shapes, flat or
+  grouped, and its first non-empty answer warns once with its keys. A flat
+  current letter takes the Berlin day it was first seen, kept while it stays
+  current.
+- **The photo id is the key.** Each photo URL ends in an id whose SHA-512 gives
+  the AES-GCM key (0-32), nonce (32-44) and associated data (44-56). So
+  neither the URL nor that id is published: a letter's `id` is the first 16 hex
+  characters of its SHA-256, and the URLs stay in the coordinator.
+- **The photo host wants a redeemed grant.** The list carries `grantToken` and
+  `accessTokenUrl`; `DHLApiClient.async_get_letter_photo` POSTs
+  `{"grant_token": …}` there once per new grant (the cookie lands in the
+  entry's own jar) and once more after a 401/403. Grant and photos are only
+  sent to `https://` on `DHL_DE_LETTERS_IMAGE_HOST`; another host warns once
+  and gets nothing. This path comes from source review of another client,
+  not from the wire: every failure kind warns once, with the redeem answer
+  described by status, content type, JSON key names and whether a cookie came
+  back (`last_grant_answer`), never a value and never a URL. A filled
+  `basicAuth` (seen empty) warns once.
+- **Images only for letters on their way.** `image.py` adds one per current
+  letter with a photo and removes it once the letter moves to the past days,
+  and prunes only after a real fetch (`letters_fetched`). A 404/410 makes the
+  image unavailable; a photo is fetched once per entity and cached.
+- **`dhl_letter_announced`** fires per current letter id not in the previous
+  fetch, silent on the first one, like the parcel events.
 
 ## Polling
 

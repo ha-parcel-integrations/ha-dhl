@@ -23,6 +23,7 @@ from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
 from . import DHLConfigEntry
+from .account.coordinator import DHLCoordinator
 from .api.coordinator import DHLUnifiedCoordinator
 from .const import (
     CONF_PARCELS,
@@ -181,6 +182,7 @@ async def async_get_config_entry_diagnostics(
         },
         "tracking": tracking_info,
         "api": api_info,
+        "letters": _letters_info(coordinator),
         "counts": {
             "incoming_active": len(coordinator.data or []),
             "delivered": len(coordinator.delivered or []),
@@ -197,5 +199,21 @@ async def async_get_config_entry_diagnostics(
         "outgoing": async_redact_data(coordinator.outgoing or [], to_redact),
         "outgoing_delivered": async_redact_data(
             coordinator.delivered_outgoing or [], to_redact
+        ),
+    }
+
+
+def _letters_info(coordinator: object) -> dict[str, Any] | None:
+    """Germany's letter announcement: its state and counts, never a letter."""
+    if not isinstance(coordinator, DHLCoordinator) or not coordinator.letters_fetched:
+        return None
+    letters = coordinator.letters
+    return {
+        "contract_state": coordinator.letters_contract_state,
+        "grant_answer": coordinator.letter_grant_answer,
+        "current": sum(1 for letter in letters if letter["current"]),
+        "previous": sum(1 for letter in letters if not letter["current"]),
+        "with_photo": sum(
+            1 for letter in letters if coordinator.letter_has_photo(letter["id"])
         ),
     }

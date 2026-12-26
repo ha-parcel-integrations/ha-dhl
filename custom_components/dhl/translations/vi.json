@@ -239,7 +239,8 @@
       "parcel_delivered": "Một kiện hàng đã được giao",
       "parcel_delivery_time_changed": "Thời gian giao hàng dự kiến của một kiện hàng đã thay đổi",
       "outgoing_parcel_status_changed": "Trạng thái của một bưu kiện gửi đi đã thay đổi",
-      "outgoing_parcel_delivered": "Một bưu kiện gửi đi đã được giao"
+      "outgoing_parcel_delivered": "Một bưu kiện gửi đi đã được giao",
+      "letter_announced": "Một lá thư đã được báo trước"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Kiện hàng {barcode}"
+      },
+      "letters": {
+        "name": "Thư đã được báo trước",
+        "unit_of_measurement": "thư"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Thư {date} ({number})"
       }
     }
   },

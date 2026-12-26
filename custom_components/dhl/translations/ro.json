@@ -239,7 +239,8 @@
       "parcel_delivered": "Un colet a fost livrat",
       "parcel_delivery_time_changed": "Ora estimată de livrare a unui colet s-a schimbat",
       "outgoing_parcel_status_changed": "Starea unui colet expediat s-a schimbat",
-      "outgoing_parcel_delivered": "Un colet expediat a fost livrat"
+      "outgoing_parcel_delivered": "Un colet expediat a fost livrat",
+      "letter_announced": "A fost anunțată o scrisoare"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Colet {barcode}"
+      },
+      "letters": {
+        "name": "Scrisori anunțate",
+        "unit_of_measurement": "scrisori"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Scrisoare {date} ({number})"
       }
     }
   },

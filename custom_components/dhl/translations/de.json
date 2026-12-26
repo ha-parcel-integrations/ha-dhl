@@ -239,7 +239,8 @@
       "parcel_delivered": "Eine Sendung wurde zugestellt",
       "parcel_delivery_time_changed": "Die voraussichtliche Zustellzeit einer Sendung hat sich geändert",
       "outgoing_parcel_status_changed": "Der Status einer ausgehenden Sendung hat sich geändert",
-      "outgoing_parcel_delivered": "Eine ausgehende Sendung wurde zugestellt"
+      "outgoing_parcel_delivered": "Eine ausgehende Sendung wurde zugestellt",
+      "letter_announced": "Ein Brief wurde angekündigt"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Paket {barcode}"
+      },
+      "letters": {
+        "name": "Angekündigte Briefe",
+        "unit_of_measurement": "Briefe"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Brief {date} ({number})"
       }
     }
   },

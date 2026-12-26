@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from ....const import (
     DHL_DE_ARCHIVED_MARKER,
     DHL_DE_COOKIE_NAME,
+    DHL_DE_LETTERS_URL,
     DHL_DE_PUBLIC_TRACKING_URL,
     DHL_DE_REQUEST_TIMEOUT_SECONDS,
     DHL_DE_TRACKING_HEADERS,
@@ -170,6 +171,54 @@ async def async_get_by_number_envelope(
             "cid": "app",
         },
     )
+
+
+_letters_body_logged = False
+
+
+async def async_get_letters_envelope(
+    session: aiohttp.ClientSession, de_session: DHLDeSession
+) -> dict[str, Any]:
+    """Fetch the account's letter announcements (Briefankündigung).
+
+    Its own path, not ``_async_request``: the parcel calls just proved the
+    token, so a 401 here is about this endpoint and must not force a refresh,
+    and the body can hold photo URLs and a grant token that no log may show.
+    """
+    global _letters_body_logged  # noqa: PLW0603 - one-shot warning flag, reset by tests
+    try:
+        id_token = await de_session.async_get_id_token()
+    except DHLDeAuthError as err:
+        raise DHLAuthError(str(err)) from err
+    except DHLDeSessionError as err:
+        raise DHLApiError(str(err)) from err
+    async with session.get(
+        DHL_DE_LETTERS_URL,
+        params={"width": "414"},
+        cookies={DHL_DE_COOKIE_NAME: id_token},
+        headers=DHL_DE_TRACKING_HEADERS,
+        timeout=_REQUEST_TIMEOUT,
+        allow_redirects=False,
+    ) as response:
+        if response.status != 200:
+            raise DHLApiError(f"letters HTTP {response.status}")
+        try:
+            body = await response.json(content_type=None)
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            if not _letters_body_logged:
+                _letters_body_logged = True
+                _LOGGER.warning(
+                    "DHL Germany's letter announcement answered HTTP 200 "
+                    "without a JSON object (content-type=%s, %s). Open an "
+                    "issue and paste this line: %s",
+                    response.content_type,
+                    type(body).__name__,
+                    NEW_ISSUE_URL,
+                )
+            raise DHLApiError("letters: unexpected body")
+        return body
 
 
 # ---------------------------------------------------------------------------

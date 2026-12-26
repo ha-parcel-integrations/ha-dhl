@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 import logging
+from zoneinfo import ZoneInfo
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -31,6 +32,7 @@ from ..const import (
     CONF_TRACKED_CODES,
     DEFAULT_INCLUDE_HISTORY,
     DEFAULT_LIVE_TRACKING,
+    DHL_DE_LETTERS_INTERVAL_MINUTES,
     DHL_OUT_FOR_DELIVERY_STALL_HOURS,
     DHL_POLL_HOT_INTERVAL_MINUTES,
     DHL_POLL_HOT_LEAD_HOURS,
@@ -47,6 +49,7 @@ from ..const import (
 from ..contents import ContentsStore, normalize_code
 from .client import DHLApiClient, DHLApiError, DHLAuthError
 from .countries.de import is_tracked_letter_element, live_position_de
+from .countries.de.letters import LetterGrant, parse_letters
 from .countries.de.session import DHLDeSession
 from .parcels import (
     apply_delivered_filter,
@@ -62,6 +65,8 @@ _LIVE_INTERVAL = timedelta(minutes=DHL_POLL_LIVE_INTERVAL_MINUTES)
 _MID_INTERVAL = timedelta(minutes=DHL_POLL_MID_INTERVAL_MINUTES)
 _HOT_LEAD_TIME = timedelta(hours=DHL_POLL_HOT_LEAD_HOURS)
 _STALL_THRESHOLD = timedelta(hours=DHL_OUT_FOR_DELIVERY_STALL_HOURS)
+_BERLIN = ZoneInfo("Europe/Berlin")
+_LETTERS_INTERVAL = timedelta(minutes=DHL_DE_LETTERS_INTERVAL_MINUTES)
 
 
 def _stagger(entry_id: str) -> timedelta:
@@ -193,6 +198,19 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         # incomplete ``live`` may still be valid, so it is not removed then.
         self.live_complete = True
         self._tracked_fetch_failed = False
+        # Germany's letter announcement (Briefankündigung). ``letters`` is
+        # the published list, upcoming first; the photo URLs and the grant
+        # token stay here, never in a state attribute or event.
+        self.letters: list[dict] = []
+        self.letters_active = False
+        self.letters_fetched = False
+        self.letters_contract_state: str | None = None
+        self._letter_photo_urls: dict[str, str] = {}
+        self._letter_grant: LetterGrant | None = None
+        self._letter_first_seen: dict[str, str] = {}
+        self._known_letter_ids: set[str] | None = None
+        self._letters_attempted_at: datetime | None = None
+        self._letters_failure_warned = False
 
     @property
     def de_session(self) -> DHLDeSession | None:
@@ -463,6 +481,9 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
             if parcel.get("barcode")
         }
 
+        if country == "DE":
+            await self._async_update_letters()
+
         self.live = self._live_positions(country, incoming_elements, normalized)
         self.live_complete = (
             self._client.last_incoming_complete and not self._tracked_fetch_failed
@@ -477,6 +498,98 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
                 self.update_interval, live_poll_interval(self.config_entry.entry_id)
             )
         return normalized_active
+
+    async def _async_update_letters(self) -> None:
+        """Refresh the letter announcements; a failure keeps the last list.
+
+        Never fails the poll: the parcels are already fetched, and an account
+        without Briefankündigung must not be told about it on every poll. At
+        most every ``_LETTERS_INTERVAL``, so the live tier does not ask too.
+        """
+        now = dt_util.utcnow()
+        if (
+            self._letters_attempted_at is not None
+            and now - self._letters_attempted_at < _LETTERS_INTERVAL
+        ):
+            return
+        self._letters_attempted_at = now
+        try:
+            payload = await self._client.async_get_letters()
+        except Exception as err:  # noqa: BLE001 - letters must never fail the parcel poll
+            detail = str(err) if isinstance(err, DHLApiError) else type(err).__name__
+            if self.letters_active and not self._letters_failure_warned:
+                self._letters_failure_warned = True
+                _LOGGER.warning(
+                    "Could not refresh DHL Germany's letter announcements (%s); "
+                    "the last list stays. If this keeps happening, open an "
+                    "issue: %s",
+                    detail,
+                    NEW_ISSUE_URL,
+                )
+            else:
+                _LOGGER.debug(
+                    "DHL Germany letter announcements unavailable: %s", detail
+                )
+            return
+        finally:
+            self._persist_refresh_token_if_rotated()
+        if not isinstance(payload, dict):
+            return
+        snapshot = parse_letters(payload, dt_util.now(_BERLIN).date())
+        self.letters_contract_state = snapshot.contract_state
+        self.letters_active = snapshot.active
+        letters = snapshot.letters if snapshot.active else []
+        for letter in letters:
+            # A letter still on its way carries no date of its own: keep the
+            # day it was first announced rather than moving it along daily.
+            if letter["current"] and letter["date"]:
+                letter["date"] = self._letter_first_seen.setdefault(
+                    letter["id"], letter["date"]
+                )
+        current_ids = {letter["id"] for letter in letters}
+        self._letter_first_seen = {
+            letter_id: day
+            for letter_id, day in self._letter_first_seen.items()
+            if letter_id in current_ids
+        }
+        self._fire_letter_events(letters)
+        self._known_letter_ids = current_ids
+        self.letters = letters
+        self._letter_photo_urls = snapshot.image_urls if snapshot.active else {}
+        self._letter_grant = snapshot.grant
+        self.letters_fetched = True
+
+    @property
+    def letter_grant_answer(self) -> str | None:
+        """How the photo host last answered a grant, values left out."""
+        answer = getattr(self._client, "last_grant_answer", None)
+        return answer if isinstance(answer, str) else None
+
+    def letter_has_photo(self, letter_id: str) -> bool:
+        """Whether a letter's envelope photo can be fetched."""
+        return letter_id in self._letter_photo_urls
+
+    async def async_get_letter_photo(self, letter_id: str) -> bytes | None:
+        """The decrypted envelope photo of a letter, ``None`` if it has none."""
+        url = self._letter_photo_urls.get(letter_id)
+        if url is None:
+            return None
+        return await self._client.async_get_letter_photo(url, self._letter_grant)
+
+    def _fire_letter_events(self, letters: list[dict]) -> None:
+        """Fire ``dhl_letter_announced`` for each upcoming letter not seen before.
+
+        Silent on the first fetch, like the parcel events: a letter already
+        announced before Home Assistant started is not news.
+        """
+        if self._known_letter_ids is None:
+            return
+        device_id = self._device_id()
+        for letter in letters:
+            if letter["current"] and letter["id"] not in self._known_letter_ids:
+                self.hass.bus.async_fire(
+                    f"{DOMAIN}_letter_announced", {**letter, "device_id": device_id}
+                )
 
     def _live_positions(
         self, country: str, elements: list[dict], parcels: list[dict]

@@ -72,6 +72,7 @@ See [API Tracking](#api-tracking) below.
 - Read-only **Deliveries** calendar with the expected delivery windows
 - Events + device triggers for no-code automations (parcel registered, status changed, delivered, delivery time changed)
 - Opt-in per-parcel status history
+- Deutsche Post's letter announcement (Briefankündigung) on a German account: a sensor for the letters on their way, a photo of each envelope and an event when a new one is announced
 - Manual refresh button and a diagnostic last-update sensor
 - Structure-preserving diagnostics export — the main way to confirm what DHL sends (see [Debugging](#debugging))
 
@@ -259,6 +260,8 @@ Standard HA removal applies: **Settings → Devices & Services → DHL → ⋮ �
 | `calendar.dhl_<hub>_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
 | `sensor.dhl_<hub>_last_successful_update` | Diagnostic: when DHL was last polled successfully |
 | `device_tracker.dhl_<hub>_driver_<code>` | Only with **Follow the driver on the map** on: the DHL van bringing a parcel, while DHL tracks it live (Germany) |
+| `sensor.dhl_<hub>_announced_letters` | Only with Briefankündigung on: letters Deutsche Post announced that are still on their way (Germany) |
+| `image.dhl_<hub>_letter_<date>_<n>` | Only with Briefankündigung on: the envelope photo of each announced letter (Germany) |
 
 A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
@@ -318,6 +321,28 @@ triggers:
          | select('is_state_attr', 'next_stop', true) | list | count > 0 }}
 ```
 
+### Letter announcements (DHL Germany)
+
+If you switched on Deutsche Post's free letter announcement (Briefankündigung)
+for your DHL Kundenkonto, the German account hub also shows the letters on
+their way to you, as the Post & DHL app does under *Verfolgen →
+Briefankündigung*.
+
+- **Announced letters** counts the letters still on their way. Its `letters`
+  attribute lists them, `previous_letters` the past days DHL still lists. Each
+  letter carries an `id`, the `date` it was announced and DHL's
+  `campaign_url`/`campaign_link_text` (usually empty).
+- **An image per letter on its way** shows the photo of the envelope. It goes
+  away once DHL moves the letter to the past days.
+- **`dhl_letter_announced`** fires for every new letter, also as a device trigger.
+- **There is no sender field.** DHL sends only the photo; whatever you can read
+  on the envelope is all there is.
+- **Switching it on or off** adds or removes the sensor within half an hour;
+  the letters are checked every 30 minutes.
+
+This is new: only a day without letters has been seen so far. If the sensor
+or the photos look wrong, the log has a warning to paste into an issue.
+
 ### Next expected update
 
 The diagnostic **Next expected update** sensor estimates when the next automatic refresh is due, so a dashboard can tell current data from a stalled integration. It is unknown when polling is disabled or before the first successful poll; allow a small grace period, since the time is an estimate.
@@ -375,8 +400,9 @@ The integration fires these on the event bus (also available as device triggers 
 | `dhl_parcel_delivery_time_changed` | The expected delivery window changes |
 | `dhl_outgoing_parcel_status_changed` | An outgoing parcel's canonical status changes (`old_status` / `new_status` in the payload), except the final hop to delivered |
 | `dhl_outgoing_parcel_delivered` | An outgoing parcel is delivered |
+| `dhl_letter_announced` | Deutsche Post announces a new letter (Germany, Briefankündigung) |
 
-Every payload is the full normalised parcel plus the hub's `device_id`. Events are suppressed on the first refresh after start-up. There is no outgoing `registered` or `delivery_time_changed` event.
+Every parcel payload is the full normalised parcel plus the hub's `device_id`; a letter's payload is the letter, as in the sensor's `letters` attribute, plus `device_id`. Events are suppressed on the first refresh after start-up. There is no outgoing `registered` or `delivery_time_changed` event.
 
 ## Services
 

@@ -239,7 +239,8 @@
       "parcel_delivered": "Un colis a été livré",
       "parcel_delivery_time_changed": "L'heure de livraison prévue d'un colis a changé",
       "outgoing_parcel_status_changed": "Le statut d'un colis sortant a changé",
-      "outgoing_parcel_delivered": "Un colis sortant a été livré"
+      "outgoing_parcel_delivered": "Un colis sortant a été livré",
+      "letter_announced": "Une lettre a été annoncée"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Colis {barcode}"
+      },
+      "letters": {
+        "name": "Lettres annoncées",
+        "unit_of_measurement": "lettres"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Lettre {date} ({number})"
       }
     }
   },

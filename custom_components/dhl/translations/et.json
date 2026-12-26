@@ -239,7 +239,8 @@
       "parcel_delivered": "Pakk toimetati kohale",
       "parcel_delivery_time_changed": "Paki oodatav tarneaeg muutus",
       "outgoing_parcel_status_changed": "Väljuva paki staatus muutus",
-      "outgoing_parcel_delivered": "Väljuv pakk toimetati kohale"
+      "outgoing_parcel_delivered": "Väljuv pakk toimetati kohale",
+      "letter_announced": "Kirjast teatati"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Pakk {barcode}"
+      },
+      "letters": {
+        "name": "Teatatud kirjad",
+        "unit_of_measurement": "kirja"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Kiri {date} ({number})"
       }
     }
   },

@@ -239,7 +239,8 @@
       "parcel_delivered": "Um pacote foi entregue",
       "parcel_delivery_time_changed": "O horário de entrega previsto de um pacote foi alterado",
       "outgoing_parcel_status_changed": "O status de um pacote enviado mudou",
-      "outgoing_parcel_delivered": "Um pacote enviado foi entregue"
+      "outgoing_parcel_delivered": "Um pacote enviado foi entregue",
+      "letter_announced": "Uma carta foi anunciada"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Pacote {barcode}"
+      },
+      "letters": {
+        "name": "Cartas anunciadas",
+        "unit_of_measurement": "cartas"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Carta {date} ({number})"
       }
     }
   },

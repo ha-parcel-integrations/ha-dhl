@@ -239,7 +239,8 @@
       "parcel_delivered": "Колет беше доставен",
       "parcel_delivery_time_changed": "Очакваното време за доставка на пратка се промени",
       "outgoing_parcel_status_changed": "Статусът на изходяща пратка се промени",
-      "outgoing_parcel_delivered": "Изходяща пратка беше доставена"
+      "outgoing_parcel_delivered": "Изходяща пратка беше доставена",
+      "letter_announced": "Обявено е писмо"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Пратка {barcode}"
+      },
+      "letters": {
+        "name": "Обявени писма",
+        "unit_of_measurement": "писма"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Писмо {date} ({number})"
       }
     }
   },

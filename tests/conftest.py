@@ -8,7 +8,7 @@ import pytest
 from pytest_homeassistant_custom_component.plugins import hass  # noqa: F401
 
 from custom_components.dhl.account.countries import de, pl
-from custom_components.dhl.account.countries.de import session
+from custom_components.dhl.account.countries.de import letters, session
 from custom_components.dhl.tracking import iberia
 
 
@@ -37,8 +37,25 @@ def reset_one_shot_warnings():
     de._timestamp_parse_failed_logged = False
     de._live_tracking_window_logged = False
     session._client_retirement_warned = False
+    letters._current_shape_logged = False
+    letters._contract_states_logged.clear()
+    letters._advice_keys_logged.clear()
+    letters._foreign_host_logged = False
+    letters._basic_auth_logged = False
+    de._letters_body_logged = False
+    letters._image_problem_logged.clear()
     pl._unmapped_status_logged.clear()
     iberia._warned.clear()
+
+
+@pytest.fixture(autouse=True)
+def fetch_letters():
+    """Keep Germany's letter announcements offline; a test sets ``return_value``."""
+    with patch(
+        "custom_components.dhl.account.client.DHLApiClient.async_get_letters",
+        AsyncMock(return_value=None),
+    ) as mock:
+        yield mock
 
 
 @pytest.fixture(autouse=True)

@@ -24,10 +24,18 @@ from ..const import DEFAULT_COUNTRY, DHLApiError, DHLAuthError
 from .countries.de import (
     async_get_by_number_envelope,
     async_get_inbox_envelope,
+    async_get_letters_envelope,
     find_element_by_id,
     is_not_found,
     needs_enrichment,
     select_active_elements,
+)
+from .countries.de.letters import (
+    DHLLetterImageGoneError,
+    LetterGrant,
+    async_download_photo,
+    async_redeem_grant,
+    decrypt_photo,
 )
 from .countries.pl import async_get_incoming as async_get_pl_incoming
 
@@ -67,6 +75,10 @@ class DHLApiClient:
         # Whether the last ``async_get_incoming`` enriched every inbox stub.
         # A stub that failed is missing from that answer, not gone.
         self.last_incoming_complete = True
+        self._photo_lock = asyncio.Lock()
+        self._redeemed_grant: LetterGrant | None = None
+        # What the photo host last answered a grant with, values left out.
+        self.last_grant_answer: str | None = None
 
     @property
     def pl_session(self):
@@ -203,3 +215,42 @@ class DHLApiClient:
         if element is None or is_not_found(element):
             return None
         return element
+
+    async def async_get_letters(self) -> dict | None:
+        """Fetch the letter announcement list; ``None`` outside Germany."""
+        if self._country != "DE":
+            return None
+        return await async_get_letters_envelope(
+            self._session, self._require_de_session()
+        )
+
+    async def async_get_letter_photo(
+        self, url: str, grant: LetterGrant | None
+    ) -> bytes:
+        """Download and decrypt one envelope photo.
+
+        The photo host wants the cookie a redeemed grant token sets; a new
+        grant is redeemed first, and a rejected download redeems once more.
+        """
+        async with self._photo_lock:
+            if grant is not None and grant != self._redeemed_grant:
+                await self._async_redeem(grant)
+            status, data = await async_download_photo(self._session, url)
+            if status in (401, 403) and grant is not None:
+                await self._async_redeem(grant)
+                status, data = await async_download_photo(self._session, url)
+        if status in (404, 410):
+            raise DHLLetterImageGoneError(f"letter photo HTTP {status}")
+        if status != 200:
+            raise DHLApiError(
+                f"letter photo HTTP {status}; last {self.last_grant_answer}"
+            )
+        return decrypt_photo(url, data)
+
+    async def _async_redeem(self, grant: LetterGrant) -> None:
+        try:
+            self.last_grant_answer = await async_redeem_grant(self._session, grant)
+        except DHLApiError as err:
+            self.last_grant_answer = str(err)
+            raise
+        self._redeemed_grant = grant

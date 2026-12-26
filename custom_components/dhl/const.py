@@ -28,9 +28,9 @@ class ParcelStatus(StrEnum):
 
 
 PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR]
-# Germany's account source also gets the live-tracking device trackers; no
-# other entry has a live position to show, so none other loads the platform.
-PLATFORMS_DE_ACCOUNT = [*PLATFORMS, Platform.DEVICE_TRACKER]
+# Germany's account source also gets the live-tracking device trackers and
+# the envelope photos of announced letters; no other entry has either.
+PLATFORMS_DE_ACCOUNT = [*PLATFORMS, Platform.DEVICE_TRACKER, Platform.IMAGE]
 
 # Every optional key the parcel contract defines. CAPABILITIES below must be a
 # subset of this — it exists so a typo in CAPABILITIES fails a test instead of
@@ -174,6 +174,16 @@ DHL_DE_PUBLIC_TRACKING_URL = (
 # cookie, never an Authorization header (app-auth.md). Never send this token
 # to any other host.
 DHL_DE_COOKIE_NAME = "dhli"
+
+# Deutsche Post's letter announcement (Briefankündigung) on a German account:
+# the list is behind the same dhli cookie, the envelope photos live on their
+# own host and are encrypted. Never send the dhli cookie or a grant token to
+# any other host than these.
+DHL_DE_LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
+DHL_DE_LETTERS_IMAGE_HOST = "briefankuendigung.enplify.dhl.de"
+DHL_DE_LETTERS_ACTIVE = "ACTIVE"
+# The list changes about once a day; no need to ask on every 2-minute live poll.
+DHL_DE_LETTERS_INTERVAL_MINUTES = 30
 
 # A bare aiohttp request (no User-Agent, no Accept) to the tracking endpoint
 # stalls until timeout rather than getting a fast response — send a plain,

@@ -239,7 +239,8 @@
       "parcel_delivered": "Paketti toimitettiin",
       "parcel_delivery_time_changed": "Paketin arvioitu toimitusaika muuttui",
       "outgoing_parcel_status_changed": "Lähtevän paketin tila muuttui",
-      "outgoing_parcel_delivered": "Lähtevä paketti toimitettiin"
+      "outgoing_parcel_delivered": "Lähtevä paketti toimitettiin",
+      "letter_announced": "Kirjeestä ilmoitettiin"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Paketti {barcode}"
+      },
+      "letters": {
+        "name": "Ilmoitetut kirjeet",
+        "unit_of_measurement": "kirjettä"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "Kirje {date} ({number})"
       }
     }
   },

@@ -239,7 +239,8 @@
       "parcel_delivered": "Przesyłka została doręczona",
       "parcel_delivery_time_changed": "Przewidywany czas doręczenia przesyłki się zmienił",
       "outgoing_parcel_status_changed": "Status wysyłanej przesyłki się zmienił",
-      "outgoing_parcel_delivered": "Wysyłana przesyłka została doręczona"
+      "outgoing_parcel_delivered": "Wysyłana przesyłka została doręczona",
+      "letter_announced": "Zapowiedziano list"
     }
   },
   "entity": {
@@ -294,6 +295,15 @@
       },
       "parcel": {
         "name": "Przesyłka {barcode}"
+      },
+      "letters": {
+        "name": "Zapowiedziane listy",
+        "unit_of_measurement": "listy"
+      }
+    },
+    "image": {
+      "letter": {
+        "name": "List {date} ({number})"
       }
     }
   },
