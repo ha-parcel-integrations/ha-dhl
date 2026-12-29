@@ -182,6 +182,8 @@ DHL_DE_COOKIE_NAME = "dhli"
 DHL_DE_LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
 DHL_DE_LETTERS_IMAGE_HOST = "briefankuendigung.enplify.dhl.de"
 DHL_DE_LETTERS_ACTIVE = "ACTIVE"
+# The account never signed up for the service.
+DHL_DE_LETTERS_NOT_SIGNED_UP = "NONEXISTENT"
 # The list changes about once a day; no need to ask on every 2-minute live poll.
 DHL_DE_LETTERS_INTERVAL_MINUTES = 30
 

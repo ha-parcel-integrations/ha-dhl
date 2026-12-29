@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from ....const import (
     DHL_DE_LETTERS_ACTIVE,
     DHL_DE_LETTERS_IMAGE_HOST,
+    DHL_DE_LETTERS_NOT_SIGNED_UP,
     DHL_DE_REQUEST_TIMEOUT_SECONDS,
     DHL_DE_TRACKING_HEADERS,
     NEW_ISSUE_URL,
@@ -40,6 +41,10 @@ _IMAGE_HEADERS = {
 }
 _KNOWN_ADVICE_KEYS = frozenset(
     {"image_url", "thumbnail_url", "campaign_url", "campaign_link_text"}
+)
+
+_KNOWN_CONTRACT_STATES = frozenset(
+    {DHL_DE_LETTERS_ACTIVE, DHL_DE_LETTERS_NOT_SIGNED_UP}
 )
 
 _current_shape_logged = False
@@ -132,7 +137,9 @@ def _parse_date(value: Any) -> date | None:
 
 def _warn_contract_state(value: Any) -> None:
     key = repr(value)
-    if value == DHL_DE_LETTERS_ACTIVE or key in _contract_states_logged:
+    if key in _contract_states_logged or (
+        isinstance(value, str) and value in _KNOWN_CONTRACT_STATES
+    ):
         return
     _contract_states_logged.add(key)
     _LOGGER.warning(

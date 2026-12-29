@@ -135,6 +135,14 @@ def test_an_unseen_state_shows_no_letters_and_warns_once(caplog):
     assert caplog.text.count("contractState='INACTIVE'") == 1
 
 
+def test_an_account_without_the_service_shows_no_letters_and_stays_silent(caplog):
+    with caplog.at_level(logging.WARNING):
+        snapshot = parse_letters(payload(old=[], state="NONEXISTENT"), TODAY)
+    assert not snapshot.active
+    assert snapshot.letters == []
+    assert "contractState" not in caplog.text
+
+
 def test_a_missing_state_is_not_active():
     body = payload()
     del body["serviceState"]

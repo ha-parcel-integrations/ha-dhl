@@ -636,8 +636,9 @@ They are never parcels, so they live beside the parcel lists
   refresh; and its body can hold photo URLs and the grant token, so a non-JSON
   answer logs only status, content type and type name, under its own one-shot
   flag. No redirects are followed, on this call or on the photo host.
-- **Shown only with `serviceState.contractState` `ACTIVE`**, the one value seen.
-  Another value warns once with the value. `sensor.py` follows the coordinator:
+- **Shown only with `serviceState.contractState` `ACTIVE`.** `NONEXISTENT` is an
+  account without the service (issue #67) and stays silent. Another value warns
+  once with the value. `sensor.py` follows the coordinator:
   the letters sensor is added once the service shows up and removed from the
   registry once a fetch says it is off.
 - **`currentAdvice` is what is on its way, `oldAdvices` the past days.** Only an
