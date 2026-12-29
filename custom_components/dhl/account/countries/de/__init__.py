@@ -1054,6 +1054,20 @@ def _chosen_day_window(
     return _in_utc(start), _in_utc(end, keep_end_of_day=True)
 
 
+def _out_for_delivery_window(verlauf: dict) -> tuple[str | None, str | None]:
+    """The whole day a parcel went out for delivery, for when DHL names no window.
+
+    DHL can drop the window once live tracking starts, while the parcel is
+    still on the van.
+    """
+    since = _parse_de_timestamp(verlauf.get("datumAktuellerStatus"))
+    if since is None:
+        return None, None
+    day = datetime.fromisoformat(since).astimezone(_BERLIN).date()
+    start, end = planned_window(day, None, zone=_BERLIN)
+    return _in_utc(start), _in_utc(end, keep_end_of_day=True)
+
+
 def _in_utc(value: str | None, *, keep_end_of_day: bool = False) -> str | None:
     """Re-express a window timestamp in UTC, the spelling this source publishes.
 
@@ -1297,6 +1311,12 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
         if delivered
         else None
     )
+    if (
+        planned_from is None
+        and status is ParcelStatus.OUT_FOR_DELIVERY
+        and not is_letter
+    ):
+        planned_from, planned_to = _out_for_delivery_window(verlauf)
     planned_from, planned_to = planned_for_status(status, planned_from, planned_to)
     pickup = is_pickup(
         at_pickup_point,

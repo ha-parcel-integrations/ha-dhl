@@ -122,7 +122,9 @@ with different times and dhl.de shows the timeframe (issue #60). A bare time
 is unseen: it only fills a date-only pair, on the pair's own day (issue #38),
 and its first use or an unreadable value warns once with the timeframe. A `services.wunschtag` later than the
 window's day (or with no window) wins as a whole Berlin day: DHL leaves the
-pair on the original day after the recipient moves it (issue #55). The rest of `liveTracking` is never logged:
+pair on the original day after the recipient moves it (issue #55). A parcel out for
+delivery with no window at all gets the whole Berlin day of `datumAktuellerStatus`,
+never a tracked letter (ha-parcel-aggregator#47). The rest of `liveTracking` is never logged:
 its coordinates can place the van near the recipient. `raw.stops_away` is
 read from `countdownTextKey` (see ARCHITECTURE.md). The van's own position
 (`tourCoords`, never `destinationCoords`) reaches a `device_tracker` only with

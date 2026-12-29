@@ -713,6 +713,30 @@ def test_delivery_window_falls_back_to_zustelldatum():
     assert parcel["planned_from"] == "2026-04-28T22:00:00+00:00"
 
 
+def test_out_for_delivery_without_a_window_covers_that_day():
+    # Live tracking running, no window named (ha-parcel-aggregator#47).
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=4,
+        datum_aktueller_status="2026-12-22T00:39:44+01:00",
+        zustellung={},
+        live_tracking={"countdownTextKey": "CD30", "countdown": None},
+    )
+    parcel = normalize_parcel_de(raw)
+    assert parcel["status"] == ParcelStatus.OUT_FOR_DELIVERY
+    assert parcel["planned_from"] == "2026-12-21T23:00:00+00:00"
+    assert parcel["planned_to"] == "2026-12-22T23:59:59+01:00"
+
+
+def test_out_for_delivery_without_a_window_or_status_time_is_none():
+    raw = element(
+        ACTIVE_CODE, fortschritt=4, datum_aktueller_status=None, zustellung={}
+    )
+    parcel = normalize_parcel_de(raw)
+    assert parcel["planned_from"] is None
+    assert parcel["planned_to"] is None
+
+
 def test_delivery_window_absent_is_none():
     raw = element(ACTIVE_CODE, fortschritt=3, zustellung={})
     parcel = normalize_parcel_de(raw)
@@ -887,7 +911,9 @@ def test_live_tracking_bare_time_without_a_day_is_not_guessed():
         live_tracking={"timeframe": {"from": "11:20", "to": "12:50"}},
     )
     parcel = normalize_parcel_de(raw)
-    assert parcel["planned_from"] is None
+    # The time is left out; only the day the parcel went out is known.
+    assert parcel["planned_from"] == "2026-04-28T22:00:00+00:00"
+    assert parcel["planned_to"] == "2026-04-29T23:59:59+02:00"
 
 
 @pytest.mark.parametrize(
