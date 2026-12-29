@@ -57,7 +57,6 @@ def _reset_one_shot_state():
     de_module._delivery_window_keys_logged.clear()
     de_module._timestamp_parse_failed_logged = False
     de_module._live_tracking_window_logged = False
-    de_module._live_tracking_stops_logged = False
     de_module._live_tracking_countdown_keys_logged.clear()
     de_module._outgoing_status_unconfirmed_logged = False
     yield
@@ -71,7 +70,6 @@ def _reset_one_shot_state():
     de_module._delivery_window_keys_logged.clear()
     de_module._timestamp_parse_failed_logged = False
     de_module._live_tracking_window_logged = False
-    de_module._live_tracking_stops_logged = False
     de_module._live_tracking_countdown_keys_logged.clear()
     de_module._outgoing_status_unconfirmed_logged = False
 
@@ -788,20 +786,16 @@ def _out_for_delivery(**live_tracking) -> dict:
         ("CD50", None, 50, True),
     ],
 )
-def test_live_tracking_countdown_is_the_stop_count(key, countdown, stops, minimum):
+def test_live_tracking_countdown_is_the_stop_count(
+    caplog, key, countdown, stops, minimum
+):
     live = {"countdownTextKey": key}
     if countdown is not None:
         live["countdown"] = countdown
     parcel = normalize_parcel_de(_out_for_delivery(**live))
     assert parcel["raw"]["stops_away"] == stops
     assert parcel["raw"]["stops_away_is_minimum"] is minimum
-
-
-def test_the_first_stop_count_asks_once_for_confirmation(caplog):
-    normalize_parcel_de(_out_for_delivery(countdownTextKey="CD20"))
-    normalize_parcel_de(_out_for_delivery(countdownTextKey="CD01"))
-    assert caplog.text.count("stop count for the first time") == 1
-    assert "countdownTextKey=CD20" in caplog.text
+    assert "stop count" not in caplog.text
 
 
 @pytest.mark.parametrize(

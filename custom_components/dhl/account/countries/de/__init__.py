@@ -744,7 +744,6 @@ _delivered_conflict_logged: set[str] = set()
 _raw_status_kurz_status_logged = False
 _delivery_window_keys_logged: set[str] = set()
 _live_tracking_window_logged = False
-_live_tracking_stops_logged = False
 _live_tracking_countdown_keys_logged: set[str] = set()
 _timestamp_parse_failed_logged = False
 _outgoing_status_unconfirmed_logged = False
@@ -851,22 +850,6 @@ def _warn_live_tracking_window_once(timeframe: Any) -> None:
         "first time. Open an issue and paste this line: %s\n  timeframe=%s",
         NEW_ISSUE_URL,
         timeframe,
-    )
-
-
-def _warn_live_tracking_stops_once(key: str, countdown: Any) -> None:
-    """One-shot: the stop countdown was read for the first time."""
-    global _live_tracking_stops_logged  # noqa: PLW0603 - one-shot warning flag, reset by tests
-    if _live_tracking_stops_logged:
-        return
-    _live_tracking_stops_logged = True
-    _LOGGER.warning(
-        "DHL Germany's live tracking gave a stop count for the first time. "
-        "Open an issue and paste this line, with the number of stops the DHL "
-        "website showed: %s\n  countdownTextKey=%s countdown=%r",
-        NEW_ISSUE_URL,
-        key,
-        countdown,
     )
 
 
@@ -1113,7 +1096,6 @@ def _stops_away(live_tracking: Any) -> tuple[int | None, bool]:
     else:
         _warn_live_tracking_countdown_key(key, countdown)
         return None, False
-    _warn_live_tracking_stops_once(key, countdown)
     return stops, minimum
 
 

@@ -484,8 +484,8 @@ and warns on disagreement:
 `liveTracking.countdownTextKey`, the key DHL's website turns into its text:
 `CD01` is one stop, `CD02` is `liveTracking.countdown` stops, `CD10` to `CD50`
 are "more than N" (`raw.stops_away_is_minimum`). Only while out for delivery.
-The keys are read from DHL's website code and texts, not yet from a parcel on
-this integration: the first read warns once, an unknown key warns once per key.
+The keys are read from DHL's website code and texts; `CD02` (issue #66), `CD10`
+and `CD20` are seen on real parcels. An unknown key warns once per key.
 Seen locked (`authorized: false`) on a by-number lookup and on an account
 parcel addressed to someone else at the account's address; the website unlocks
 it with the recipient's postal code, a request that needs browser-only bot
