@@ -56,6 +56,7 @@ from ..const import (
 )
 from ..contents import ContentsStore, normalize_code
 from . import (
+    BACKEND_ECOMMERCE_UK,
     BACKEND_EXPRESS,
     BACKEND_GATEWAY,
     BACKEND_HAMTA,
@@ -68,6 +69,7 @@ from . import (
     tracked_direction,
 )
 from .budget import RequestBudget
+from .ecommerce_uk import async_fetch_ecommerce_uk, ecommerce_uk_shaped
 from .express import async_fetch_express
 from .gateway import async_fetch_gateway
 from .hamta import async_fetch_hamta, hamta_shaped
@@ -151,6 +153,12 @@ _KEYLESS_CHAIN = (
             shape not in (BACKEND_EXPRESS, SHAPE_TEN_DIGIT) and paket_shaped(code)
         ),
         lambda session, codes: async_fetch_paket(session, codes),
+    ),
+    (
+        BACKEND_ECOMMERCE_UK,
+        "DHL eCommerce UK",
+        lambda code, shape: shape == BACKEND_UNKNOWN and ecommerce_uk_shaped(code),
+        lambda session, codes: async_fetch_ecommerce_uk(session, codes),
     ),
 )
 _KEYLESS_BACKENDS = tuple(backend for backend, *_ in _KEYLESS_CHAIN)
@@ -738,8 +746,9 @@ class DHLTrackingCoordinator(DataUpdateCoordinator[list[dict]]):
         for (code, _), parcel in zip(raws, normalized, strict=True):
             if not parcel.get("barcode"):
                 parcel["barcode"] = code
-            if self._backend_of(code) != BACKEND_PAKET:
-                # dhl.de's own page shows a German parcel without a click.
+            if self._backend_of(code) not in (BACKEND_PAKET, BACKEND_ECOMMERCE_UK):
+                # dhl.de's own page shows a German parcel without a click, and
+                # dhl.com does not know a DHL eCommerce UK shipment at all.
                 parcel["url"] = tracking_page_url(code, locale)
             if code not in self._raw_cache:
                 # Nothing from DHL yet; the placeholder is not a DHL record.

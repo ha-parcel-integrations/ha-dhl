@@ -30,6 +30,7 @@ BACKEND_MOJDHL = "mojdhl"
 BACKEND_IBERIA = "iberia"
 BACKEND_HAMTA = "hamta"
 BACKEND_PAKET = "paket"
+BACKEND_ECOMMERCE_UK = "ecommerce_uk"
 # Ten digits whose last is not the Express check digit: never an Express AWB,
 # so it never spends the Express budget.
 SHAPE_TEN_DIGIT = "ten_digit"
