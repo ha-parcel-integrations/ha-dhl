@@ -202,6 +202,8 @@ def test_names_in_the_page_do_not_reach_raw_or_the_log(caplog):
     assert raw["events"][1]["message"] == f"Your shipment {UK_CODE} is delivered"
     assert parcel["status"] == ParcelStatus.DELIVERED
     assert parcel["raw_status"] == "Was left with"
+    # An event that does not map has no status in history.
+    assert [h["status"] for h in parcel["history"]] == [ParcelStatus.DELIVERED, None]
     # The signed-for date is not read as a delivery window.
     assert parcel["planned_from"] is None
 

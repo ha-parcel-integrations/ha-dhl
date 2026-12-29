@@ -346,7 +346,9 @@ def normalize_parcel_ecommerce_uk(raw: dict, *, include_history: bool = False) -
         history = [
             {
                 "timestamp": _timestamp(event),
-                "status": event_status,
+                "status": None
+                if event_status is ParcelStatus.UNKNOWN
+                else event_status,
                 "raw_status": _wording(_phrase(event.get("message") or "")),
             }
             for event, event_status in reversed(mapped[:HISTORY_MAX_EVENTS])
