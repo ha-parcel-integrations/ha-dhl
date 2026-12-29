@@ -193,6 +193,9 @@ class DHLUnifiedCoordinator(DataUpdateCoordinator[list[dict]]):
         ]
         rate_limited: DHLUnifiedRateLimitError | None = None
         errors = 0
+        # A parcel that has never been fetched successfully is published with a
+        # placeholder status that is not the carrier's.
+        never_fetched: set[str] = set()
         for code in to_fetch:
             await self._async_pace()
             try:
@@ -207,6 +210,8 @@ class DHLUnifiedCoordinator(DataUpdateCoordinator[list[dict]]):
             except DHLUnifiedError as err:
                 errors += 1
                 _LOGGER.warning("DHL API fetch failed for %s: %s", code, err)
+                if code not in self._raw_cache:
+                    never_fetched.add(code)
                 continue
             shipment = pick_shipment(body, code)
             if shipment is not None:
@@ -269,8 +274,15 @@ class DHLUnifiedCoordinator(DataUpdateCoordinator[list[dict]]):
             [p for p in received if not p["delivered"]], "planned_from"
         )
         # Events and remembered state cover every parcel; the retention option
-        # only limits what the delivered sensor shows.
-        incoming = normalized_active + delivered_sorted
+        # only limits what the delivered sensor shows. A never-fetched parcel
+        # stays out: its placeholder status is not the carrier's, and the first
+        # real one would otherwise fire as a change or a delivery.
+        placeholders = {id(parcel) for code, parcel in entries if code in never_fetched}
+        incoming = [
+            parcel
+            for parcel in normalized_active + delivered_sorted
+            if id(parcel) not in placeholders
+        ]
         self._fire_change_events(incoming)
         self._known_state = {
             p["barcode"]: p["status"] for p in incoming if p.get("barcode")
@@ -290,7 +302,11 @@ class DHLUnifiedCoordinator(DataUpdateCoordinator[list[dict]]):
         self.outgoing = sort_parcels_by_ts(
             [p for p in sent if not p["delivered"]], "planned_from"
         )
-        outgoing = self.outgoing + delivered_outgoing_sorted
+        outgoing = [
+            parcel
+            for parcel in self.outgoing + delivered_outgoing_sorted
+            if id(parcel) not in placeholders
+        ]
         self._fire_outgoing_change_events(outgoing)
         self._known_outgoing_state = {
             p["barcode"]: (p["status"], p["delivered"])
