@@ -641,23 +641,25 @@ They are never parcels, so they live beside the parcel lists
   once with the value. `sensor.py` follows the coordinator:
   the letters sensor is added once the service shows up and removed from the
   registry once a fetch says it is off.
-- **`currentAdvice` is what is on its way, `oldAdvices` the past days.** Only an
-  empty `currentAdvice` has been seen (issue #57); `oldAdvices` is grouped by
-  `date` (`DD.MM.YYYY`). `currentAdvice` is read in both shapes, flat or
-  grouped, and its first non-empty answer warns once with its keys. A flat
+- **`currentAdvice` is what is on its way, `oldAdvices` the past days.** Both are
+  grouped by `date` (`DD.MM.YYYY`; issues #57 and #65). `currentAdvice` is also
+  read flat, and any shape but the grouped one warns once with its keys. A flat
   current letter takes the Berlin day it was first seen, kept while it stays
   current.
 - **The photo id is the key.** Each photo URL ends in an id whose SHA-512 gives
   the AES-GCM key (0-32), nonce (32-44) and associated data (44-56). So
   neither the URL nor that id is published: a letter's `id` is the first 16 hex
   characters of its SHA-256, and the URLs stay in the coordinator.
-- **The photo host wants a redeemed grant.** The list carries `grantToken` and
+- **The photo host wants the login cookie and a redeemed grant.** The list carries `grantToken` and
   `accessTokenUrl`; `DHLApiClient.async_get_letter_photo` POSTs
   `{"grant_token": …}` there once per new grant (the cookie lands in the
-  entry's own jar) and once more after a 401/403. Grant and photos are only
-  sent to `https://` on `DHL_DE_LETTERS_IMAGE_HOST`; another host warns once
-  and gets nothing. This path comes from source review of another client,
-  not from the wire: every failure kind warns once, with the redeem answer
+  entry's own jar) and once more after a 401/403. Both the redeem and the photo
+  request carry the `dhli` cookie: without it the redeem answers 401 (issue
+  #65); whether the photo request needs it too is untested. Cookie and grant
+  only go to `https://` on `DHL_DE_LETTERS_IMAGE_HOST`; another host warns once
+  and gets nothing. A photo can load during a poll, so token refreshes are
+  serialised in `DHLDeSession`, and a rotated refresh token is persisted after
+  a photo too. Every failure kind warns once, with the redeem answer
   described by status, content type, JSON key names and whether a cookie came
   back (`last_grant_answer`), never a value and never a URL. A filled
   `basicAuth` (seen empty) warns once.

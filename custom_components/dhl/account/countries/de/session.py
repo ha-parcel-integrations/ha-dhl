@@ -29,6 +29,7 @@ the caller's responsibility (countries/de/__init__.py), not enforced here.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from datetime import UTC, datetime, timedelta
 import hashlib
@@ -204,6 +205,9 @@ class DHLDeSession:
         # Cleared by `pop_refresh_token_changed()`, the coordinator's signal
         # to persist the new value in entry.data.
         self._refresh_token_changed = False
+        # A refresh token is spent once used: a photo loading during a poll
+        # must wait for the poll's refresh, not send the same token again.
+        self._refresh_lock = asyncio.Lock()
 
     @property
     def id_token(self) -> str | None:
@@ -321,8 +325,9 @@ class DHLDeSession:
             raise DHLDeSessionError(
                 "no refresh_token to refresh with — the config entry is not set up"
             )
-        if self._needs_refresh:
-            await self._async_refresh()
+        async with self._refresh_lock:
+            if self._needs_refresh:
+                await self._async_refresh()
         assert self._id_token is not None
         return self._id_token
 
@@ -336,7 +341,8 @@ class DHLDeSession:
             raise DHLDeSessionError(
                 "no refresh_token to refresh with — the config entry is not set up"
             )
-        await self._async_refresh()
+        async with self._refresh_lock:
+            await self._async_refresh()
         assert self._id_token is not None
         return self._id_token
 

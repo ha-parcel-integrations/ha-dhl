@@ -100,11 +100,12 @@ def test_flat_current_letters_come_first_and_take_today(caplog):
     assert "currentAdvice keys" in caplog.text
 
 
-def test_grouped_current_letters_keep_their_date():
+def test_grouped_current_letters_keep_their_date(caplog):
     current = [{"date": "27.12.2026", "advices": [_advice("A")]}]
     snapshot = parse_letters(payload(current=current), TODAY)
     assert snapshot.letters[0]["date"] == "2026-12-27"
     assert snapshot.letters[0]["current"] is True
+    assert "currentAdvice" not in caplog.text
 
 
 def test_past_days_are_newest_first_and_deduplicated():
@@ -261,7 +262,9 @@ def _photo_client(*gets: MagicMock) -> tuple[DHLApiClient, MagicMock]:
     session = MagicMock()
     session.get = MagicMock(side_effect=list(gets))
     session.post = MagicMock(return_value=_ctx(200))
-    client = DHLApiClient(session, country="DE", de_session=MagicMock())
+    de_session = MagicMock(spec=DHLDeSession)
+    de_session.async_get_id_token = AsyncMock(return_value="id-token")
+    client = DHLApiClient(session, country="DE", de_session=de_session)
     return client, session
 
 
@@ -275,6 +278,39 @@ async def test_photo_redeems_a_new_grant_once():
     assert await client.async_get_letter_photo(URL, GRANT) == JPEG
     session.post.assert_called_once()
     assert session.post.call_args.kwargs["json"] == {"grant_token": "grant"}
+
+
+async def test_the_photo_host_gets_the_login_cookie():
+    client, session = _photo_client(_ctx(200, data=_encrypt("UUID1", JPEG)))
+    await client.async_get_letter_photo(URL, GRANT)
+    assert session.post.call_args.kwargs["cookies"] == {"dhli": "id-token"}
+    assert session.get.call_args.kwargs["cookies"] == {"dhli": "id-token"}
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        "https://example.com",
+        "http://briefankuendigung.enplify.dhl.de",
+        "https://briefankuendigung.enplify.dhl.de.example.com",
+    ],
+)
+async def test_no_other_host_gets_the_login_cookie(base):
+    client, session = _photo_client(_ctx(200, data=JPEG))
+    await client.async_get_letter_photo(
+        f"{base}/image/v1.0/UUID1", LetterGrant("grant", f"{base}/access-tokens")
+    )
+    assert session.post.call_args.kwargs["cookies"] == {}
+    assert session.get.call_args.kwargs["cookies"] == {}
+
+
+async def test_a_photo_without_a_valid_login_asks_the_host_nothing():
+    client, session = _photo_client()
+    client._de_session.async_get_id_token.side_effect = DHLDeAuthError("x")
+    with pytest.raises(DHLAuthError):
+        await client.async_get_letter_photo(URL, GRANT)
+    session.post.assert_not_called()
+    session.get.assert_not_called()
 
 
 async def test_photo_redeems_again_after_a_rejection():

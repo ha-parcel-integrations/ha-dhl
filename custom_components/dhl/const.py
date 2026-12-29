@@ -172,13 +172,13 @@ DHL_DE_PUBLIC_TRACKING_URL = (
 
 # Auth carrier for the tracking endpoint: the OIDC id_token as a `dhli`
 # cookie, never an Authorization header (app-auth.md). Never send this token
-# to any other host.
+# to any other host than www.dhl.de and DHL_DE_LETTERS_IMAGE_HOST.
 DHL_DE_COOKIE_NAME = "dhli"
 
 # Deutsche Post's letter announcement (Briefankündigung) on a German account:
 # the list is behind the same dhli cookie, the envelope photos live on their
-# own host and are encrypted. Never send the dhli cookie or a grant token to
-# any other host than these.
+# own host, behind that cookie too, and are encrypted. Never send the dhli
+# cookie or a grant token to any other host than these.
 DHL_DE_LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
 DHL_DE_LETTERS_IMAGE_HOST = "briefankuendigung.enplify.dhl.de"
 DHL_DE_LETTERS_ACTIVE = "ACTIVE"

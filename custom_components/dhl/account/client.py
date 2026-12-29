@@ -23,6 +23,7 @@ import aiohttp
 from ..const import DEFAULT_COUNTRY, DHLApiError, DHLAuthError
 from .countries.de import (
     async_get_by_number_envelope,
+    async_get_id_token,
     async_get_inbox_envelope,
     async_get_letters_envelope,
     find_element_by_id,
@@ -229,16 +230,17 @@ class DHLApiClient:
     ) -> bytes:
         """Download and decrypt one envelope photo.
 
-        The photo host wants the cookie a redeemed grant token sets; a new
+        The photo host wants the login cookie and a redeemed grant token; a new
         grant is redeemed first, and a rejected download redeems once more.
         """
         async with self._photo_lock:
+            id_token = await async_get_id_token(self._require_de_session())
             if grant is not None and grant != self._redeemed_grant:
-                await self._async_redeem(grant)
-            status, data = await async_download_photo(self._session, url)
+                await self._async_redeem(grant, id_token)
+            status, data = await async_download_photo(self._session, url, id_token)
             if status in (401, 403) and grant is not None:
-                await self._async_redeem(grant)
-                status, data = await async_download_photo(self._session, url)
+                await self._async_redeem(grant, id_token)
+                status, data = await async_download_photo(self._session, url, id_token)
         if status in (404, 410):
             raise DHLLetterImageGoneError(f"letter photo HTTP {status}")
         if status != 200:
@@ -247,9 +249,11 @@ class DHLApiClient:
             )
         return decrypt_photo(url, data)
 
-    async def _async_redeem(self, grant: LetterGrant) -> None:
+    async def _async_redeem(self, grant: LetterGrant, id_token: str) -> None:
         try:
-            self.last_grant_answer = await async_redeem_grant(self._session, grant)
+            self.last_grant_answer = await async_redeem_grant(
+                self._session, grant, id_token
+            )
         except DHLApiError as err:
             self.last_grant_answer = str(err)
             raise

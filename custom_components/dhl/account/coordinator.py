@@ -574,7 +574,10 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         url = self._letter_photo_urls.get(letter_id)
         if url is None:
             return None
-        return await self._client.async_get_letter_photo(url, self._letter_grant)
+        try:
+            return await self._client.async_get_letter_photo(url, self._letter_grant)
+        finally:
+            self._persist_refresh_token_if_rotated()
 
     def _fire_letter_events(self, letters: list[dict]) -> None:
         """Fire ``dhl_letter_announced`` for each upcoming letter not seen before.

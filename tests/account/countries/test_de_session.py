@@ -1,5 +1,6 @@
 """Tests for the DHL Germany OIDC session (countries/de/session.py)."""
 
+import asyncio
 import base64
 from datetime import UTC, datetime, timedelta
 import hashlib
@@ -479,3 +480,18 @@ def test_decode_id_token_claims_returns_the_whole_payload():
 
 def test_decode_id_token_claims_malformed_token():
     assert decode_id_token_claims("not-a-jwt") is None
+
+
+async def test_simultaneous_token_requests_refresh_once():
+    de_session = DHLDeSession(_session(), refresh_token="old")
+
+    async def _post_token(url, body):
+        await asyncio.sleep(0)
+        return _token_body(refresh_token="new")
+
+    de_session._async_post_token = AsyncMock(side_effect=_post_token)
+    tokens = await asyncio.gather(
+        de_session.async_get_id_token(), de_session.async_get_id_token()
+    )
+    assert tokens == ["id", "id"]
+    de_session._async_post_token.assert_awaited_once()

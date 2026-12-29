@@ -176,6 +176,16 @@ async def async_get_by_number_envelope(
 _letters_body_logged = False
 
 
+async def async_get_id_token(de_session: DHLDeSession) -> str:
+    """The session's ID token, with its errors as this integration's own."""
+    try:
+        return await de_session.async_get_id_token()
+    except DHLDeAuthError as err:
+        raise DHLAuthError(str(err)) from err
+    except DHLDeSessionError as err:
+        raise DHLApiError(str(err)) from err
+
+
 async def async_get_letters_envelope(
     session: aiohttp.ClientSession, de_session: DHLDeSession
 ) -> dict[str, Any]:
@@ -186,12 +196,7 @@ async def async_get_letters_envelope(
     and the body can hold photo URLs and a grant token that no log may show.
     """
     global _letters_body_logged  # noqa: PLW0603 - one-shot warning flag, reset by tests
-    try:
-        id_token = await de_session.async_get_id_token()
-    except DHLDeAuthError as err:
-        raise DHLAuthError(str(err)) from err
-    except DHLDeSessionError as err:
-        raise DHLApiError(str(err)) from err
+    id_token = await async_get_id_token(de_session)
     async with session.get(
         DHL_DE_LETTERS_URL,
         params={"width": "414"},

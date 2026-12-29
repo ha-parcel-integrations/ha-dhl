@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 from homeassistant.helpers import entity_registry as er
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.dhl.account.coordinator import DHLCoordinator
@@ -176,6 +177,19 @@ async def test_coordinator_photo(hass):
     url, grant = client.async_get_letter_photo.call_args.args
     assert url.endswith("/A?version=1")
     assert grant.token == "grant"
+
+
+async def test_a_photo_that_rotates_the_refresh_token_persists_it(hass):
+    entry = _entry(hass)
+    coordinator, client = _coordinator(hass, entry, payload(current=[_advice("A")]))
+    await coordinator._async_update_data()
+    coordinator._de_session.pop_refresh_token_changed.return_value = True
+    coordinator._de_session.refresh_token = "rotated"
+    client.async_get_letter_photo.side_effect = DHLApiError("boom")
+
+    with pytest.raises(DHLApiError):
+        await coordinator.async_get_letter_photo(A)
+    assert entry.data[CONF_REFRESH_TOKEN] == "rotated"
 
 
 async def test_diagnostics_count_letters_only(hass):

@@ -3,10 +3,8 @@
 A letter is a photo of the envelope and a date, nothing else: no tracking
 number, no status, no sender field. It never becomes a canonical parcel.
 
-Only a day without letters has been seen (issue #57): ``currentAdvice`` empty
-and ``oldAdvices`` grouped by date. What ``currentAdvice`` holds once letters
-are announced, and the token exchange and decryption the photos need, are
-unconfirmed — each guarded with a one-shot WARNING.
+``currentAdvice`` and ``oldAdvices`` are both grouped by date (issues #57 and
+#65). Another shape, or a photo that cannot be fetched, warns once.
 """
 
 from __future__ import annotations
@@ -23,6 +21,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from ....const import (
+    DHL_DE_COOKIE_NAME,
     DHL_DE_LETTERS_ACTIVE,
     DHL_DE_LETTERS_IMAGE_HOST,
     DHL_DE_LETTERS_NOT_SIGNED_UP,
@@ -43,6 +42,7 @@ _KNOWN_ADVICE_KEYS = frozenset(
     {"image_url", "thumbnail_url", "campaign_url", "campaign_link_text"}
 )
 
+_ADVICE_GROUP_KEYS = frozenset({"advices", "date"})
 _KNOWN_CONTRACT_STATES = frozenset(
     {DHL_DE_LETTERS_ACTIVE, DHL_DE_LETTERS_NOT_SIGNED_UP}
 )
@@ -87,6 +87,11 @@ def _is_image_host(url: Any) -> bool:
         return False
     parts = urlsplit(url)
     return parts.scheme == "https" and parts.hostname == DHL_DE_LETTERS_IMAGE_HOST
+
+
+def _photo_host_cookies(url: str, id_token: str) -> dict[str, str]:
+    """The login cookie, for DHL's own photo host and nowhere else."""
+    return {DHL_DE_COOKIE_NAME: id_token} if _is_image_host(url) else {}
 
 
 def _warn_foreign_host_once() -> None:
@@ -163,9 +168,9 @@ def _warn_current_shape_once(items: list[Any]) -> None:
         }
     )
     _LOGGER.warning(
-        "DHL Germany announced letters for the first time on this install — "
-        "how they arrive is unconfirmed. If the letters sensor looks wrong, "
-        "open an issue and paste this line: %s\n  currentAdvice keys=%s",
+        "DHL Germany announced letters in a form not seen yet. If the letters "
+        "sensor looks wrong, open an issue and paste this line: %s\n"
+        "  currentAdvice keys=%s",
         NEW_ISSUE_URL,
         shapes,
     )
@@ -212,7 +217,10 @@ def parse_letters(payload: dict[str, Any], today: date) -> LettersSnapshot:
     _warn_contract_state(contract_state)
 
     current_items = payload.get("currentAdvice")
-    if isinstance(current_items, list) and current_items:
+    if isinstance(current_items, list) and any(
+        not isinstance(item, dict) or item.keys() != _ADVICE_GROUP_KEYS
+        for item in current_items
+    ):
         _warn_current_shape_once(current_items)
 
     letters: list[dict] = []
@@ -270,7 +278,9 @@ def parse_letters(payload: dict[str, Any], today: date) -> LettersSnapshot:
     return LettersSnapshot(contract_state, letters, image_urls, grant)
 
 
-async def async_redeem_grant(session: aiohttp.ClientSession, grant: LetterGrant) -> str:
+async def async_redeem_grant(
+    session: aiohttp.ClientSession, grant: LetterGrant, id_token: str
+) -> str:
     """Trade the grant token for the cookie the photo host asks for.
 
     Returns a description of the answer without any value in it (status,
@@ -280,6 +290,7 @@ async def async_redeem_grant(session: aiohttp.ClientSession, grant: LetterGrant)
     async with session.post(
         grant.url,
         json={"grant_token": grant.token},
+        cookies=_photo_host_cookies(grant.url, id_token),
         headers={**_IMAGE_HEADERS, "content-type": "application/json"},
         timeout=_REQUEST_TIMEOUT,
         allow_redirects=False,
@@ -299,11 +310,15 @@ async def async_redeem_grant(session: aiohttp.ClientSession, grant: LetterGrant)
 
 
 async def async_download_photo(
-    session: aiohttp.ClientSession, url: str
+    session: aiohttp.ClientSession, url: str, id_token: str
 ) -> tuple[int, bytes]:
     """GET one encrypted envelope photo; returns ``(status, body)``."""
     async with session.get(
-        url, headers=_IMAGE_HEADERS, timeout=_REQUEST_TIMEOUT, allow_redirects=False
+        url,
+        cookies=_photo_host_cookies(url, id_token),
+        headers=_IMAGE_HEADERS,
+        timeout=_REQUEST_TIMEOUT,
+        allow_redirects=False,
     ) as response:
         if response.status != 200:
             return response.status, b""
@@ -338,13 +353,13 @@ def decrypt_photo(url: str, data: bytes) -> bytes:
 
 
 def warn_image_problem_once(kind: str, detail: str) -> None:
-    """One WARNING per kind of photo failure: the whole photo path is unconfirmed."""
+    """One WARNING per kind of photo failure: a photo is asked for on every view."""
     if kind in _image_problem_logged:
         return
     _image_problem_logged.add(kind)
     _LOGGER.warning(
-        "Could not show a DHL Germany envelope photo (%s) — how the photos are "
-        "fetched is unconfirmed. Open an issue and paste this line: %s\n  %s",
+        "Could not show a DHL Germany envelope photo (%s). Open an issue and "
+        "paste this line: %s\n  %s",
         kind,
         NEW_ISSUE_URL,
         detail,
