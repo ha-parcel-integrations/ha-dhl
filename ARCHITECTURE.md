@@ -1,6 +1,6 @@
 # Architecture
 
-How `ha-dhl` is built and why it is built that way. `CLAUDE.md` is the short
+How `ha-dhl` is built and why it is built that way. `AGENTS.md` is the short
 list of things not to get wrong; this file is the structure and the evidence
 behind it. API mechanics — the OIDC discovery/token endpoints, the
 `int-verfolgen/data/search` envelope, the `fortschritt` ladder, the tracking
@@ -131,7 +131,7 @@ never a miss. Wording is matched on how it starts, so text after a known
 phrase does not change the status; unmapped wording logs one WARNING (its
 first few lowercase words, never the full text) and falls back to the
 newest mapped event, then the progress bar. `raw` keeps no names: see
-CLAUDE.md, *DHL eCommerce UK's `raw` is a subset of the page*. Times are `Europe/London`.
+AGENTS.md, *DHL eCommerce UK's `raw` is a subset of the page*. Times are `Europe/London`.
 The page shows any shipment to anyone holding its number, so only the codes
 the user tracks are ever requested.
 
