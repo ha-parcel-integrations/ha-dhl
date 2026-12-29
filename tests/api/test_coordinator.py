@@ -189,6 +189,29 @@ async def test_a_failed_first_fetch_does_not_fake_a_delivery(hass, api_sleep):
     assert fired == []
 
 
+async def test_a_failed_fetch_does_not_forget_an_unknown_parcel(hass, api_sleep):
+    """Its delivery must still fire when a request failed in between."""
+    responses = {
+        CODE_A: body(shipment(CODE_A)),
+        CODE_B: DHLUnifiedNotFound("404"),
+    }
+    coordinator, _ = _coordinator(hass, _entry([CODE_A, CODE_B]), responses)
+
+    fired = []
+    for suffix in ("parcel_registered", "parcel_status_changed", "parcel_delivered"):
+        hass.bus.async_listen(f"{DOMAIN}_{suffix}", lambda e: fired.append(e))
+
+    await coordinator._async_update_data()
+    responses[CODE_B] = DHLUnifiedError("HTTP 500")
+    await coordinator._async_update_data()
+    responses[CODE_B] = _delivered(CODE_B, datetime.now(UTC))
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert len(coordinator.delivered) == 1
+    assert [event.event_type for event in fired] == [f"{DOMAIN}_parcel_delivered"]
+
+
 async def test_every_fetch_failing_is_an_update_failure(hass):
     entry = _entry([CODE_A])
     coordinator, _ = _coordinator(hass, entry, {CODE_A: DHLUnifiedError("HTTP 500")})
