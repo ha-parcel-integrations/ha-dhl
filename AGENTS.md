@@ -6,7 +6,7 @@ lookups asked together and combined — the DHL Parcel gateway, Mój DHL, DHL
 eCommerce Iberia, DHL Freight Sweden, DHL eCommerce UK, DHL Paket Germany — plus DHL Express, all code-based, no
 account), and
 an `api` source (DHL's official Unified tracking API on the user's own key,
-code-based). Distributed via HACS; not part of HA core. One carrier in the
+code-based). Distributed via the Marketplace; not part of HA core. One carrier in the
 [ha-parcel-integrations](https://github.com/ha-parcel-integrations) suite,
 **generated from ha-carrier-template**. No DTO layer.
 
