@@ -96,6 +96,14 @@ def test_waiting_in_a_locker_is_a_pickup():
     assert parcel["pickup"] is True
 
 
+def test_sp_dsp_that_arrived_in_a_locker_is_a_pickup():
+    parcel = normalize_parcel_mojdhl(
+        mojdhl_shipment(CODE, status="SP_DSP", timelineStep="DeliveredToLocker")
+    )
+    assert parcel["status"] == ParcelStatus.AT_PICKUP_POINT
+    assert parcel["pickup"] is True
+
+
 def test_unknown_raw_code_falls_back_to_the_timeline_step_and_warns(caplog):
     parcel = normalize_parcel_mojdhl(
         mojdhl_shipment(CODE, status="TT_BRAND_NEW", timelineStep="Route")

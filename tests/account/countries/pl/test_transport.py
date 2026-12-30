@@ -96,6 +96,56 @@ def test_locker_wait_is_ready_for_pickup_not_delivered():
     assert parcel["delivered_at"] is None
 
 
+@pytest.mark.parametrize(
+    ("timeline", "expected"),
+    [
+        ("DeliveredToLocker", ParcelStatus.AT_PICKUP_POINT),
+        ("PostedAtPoint", ParcelStatus.IN_TRANSIT),
+        ("DeliveryToLocker", ParcelStatus.IN_TRANSIT),
+        (None, ParcelStatus.IN_TRANSIT),
+    ],
+)
+def test_sp_dsp_is_a_pickup_only_once_the_timeline_says_it_arrived(
+    timeline, expected, caplog
+):
+    """Shaped like a real parcel that waited in a locker with ``SP_DSP``."""
+    parcel = normalize_parcel_pl(
+        {
+            "shipmentNumber": "30413196282",
+            "status": "SP_DSP",
+            "sender": "Sender",
+            "packageType": "Locker",
+            "parcelExpirationDate": "2026-09-06T21:59:00Z",
+            "menuTimelineLabel": {
+                "status": timeline,
+                "label": "ShouldBeReceivedBy",
+                "dateUtc": "2026-09-06T21:59:00Z",
+            },
+        }
+    )
+    assert parcel["status"] is expected
+    assert parcel["raw_status"] == "SP_DSP"
+    assert parcel["pickup"] is True
+    assert parcel["delivered"] is False
+    assert parcel["delivered_at"] is None
+    assert not caplog.records
+
+
+def test_sp_dsp_at_a_point_is_a_pickup_and_warns_once(caplog):
+    """Inferred from the locker case, so it asks for a report."""
+    item = {
+        "shipmentNumber": "30413196282",
+        "status": "SP_DSP",
+        "menuTimelineLabel": {"status": "DeliveredToPoint"},
+    }
+    assert normalize_parcel_pl(item)["status"] is ParcelStatus.AT_PICKUP_POINT
+    normalize_parcel_pl(item)
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "status=SP_DSP timeline=DeliveredToPoint" in warnings[0].getMessage()
+    assert "unrecognised_status.yml" in warnings[0].getMessage()
+
+
 def _pl_session(
     *, incoming, observed=None, incoming_status=200, observed_status=200, more_pages=()
 ):

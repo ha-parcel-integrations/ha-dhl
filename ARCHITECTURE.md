@@ -144,7 +144,11 @@ login uses. Its validator rejects codes under 11 characters, and a single
 rejected number fails the whole batch with a `422` naming it, so the client
 skips short codes and retries a batch once without the numbers a `422`
 named. The status comes from the same `TT_*` codes as the Polish account
-(`map_pl_status`), with `timelineStep` as the fallback. The payload has no
+(`map_pl_status`), with `timelineStep` as the fallback. One known code lets
+the step overrule it: `SP_DSP` with `DeliveredToLocker` or `DeliveredToPoint`
+is `at_pickup_point`, because a real account parcel carried `SP_DSP` while it
+waited in a locker. `DeliveredToPoint` is inferred from that and warns once,
+and the code has not been seen on this public lookup yet. The payload has no
 event log, so `history` is always `None` for these parcels.
 
 **The Express check digit keeps other 10-digit numbers off its budget.**

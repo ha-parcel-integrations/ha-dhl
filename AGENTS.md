@@ -224,10 +224,20 @@ that isn't in `_RAW` yet, and which vocabulary it carries is **contested**
 (`carrier-research/dhl/api/dhl-pl/tracking.md`, "Contested: what
 `menuTimelineLabel.status` carries"): the 9-value coarse ladder (`_LADDER`)
 or the timeline names (`_TIMELINE` — `DeliveredToLocker`,
-`RetrievedFromPoint`, …). The only live value seen, `Delivered`, is in both.
-The fallback therefore accepts both tables; they overlap only on `Route`,
-`Delivery` and `Delivered`, which map the same way. Once a real parcel settles
-the field, drop the table that turned out wrong.
+`RetrievedFromPoint`, …). Two live values have been seen: `Delivered`, which is
+in both, and `DeliveredToLocker`, which is only in `_TIMELINE`. That points to
+the timeline names, but one parcel does not rule the ladder out, so the
+fallback still accepts both tables; they overlap only on `Route`, `Delivery`
+and `Delivered`, which map the same way.
+
+**`SP_DSP` is the one exception to that order.** A real parcel carried
+`SP_DSP` while it waited in a locker, with `DeliveredToLocker` as its timeline
+step. So for this code alone `DeliveredToLocker`/`DeliveredToPoint` give
+`at_pickup_point`; with any other step it stays `in_transit`. Don't map
+`SP_DSP` to `at_pickup_point` outright (it may also cover a drop-off at a
+point; unconfirmed), and don't widen the exception to other codes without a
+real parcel. `DeliveredToPoint` is inferred from the locker case and warns
+once; drop that warning when a real parcel confirms it.
 
 **The access token is split across two cookies on purpose.**
 `DHLPlSession._adopt_access_token` writes a minted JWT's `header.payload` into
