@@ -39,9 +39,10 @@ _RAW = {
 }
 
 # `menuTimelineLabel.status` — used only as a fallback for a raw code that isn't
-# in `_RAW` yet. Which vocabulary it carries is contested: the 9-value coarse
-# ladder, or the timeline names in `_TIMELINE`. The two overlap only on Route,
-# Delivery and Delivered, which map the same way, so the fallback accepts both.
+# in `_RAW` yet, except for `SP_DSP` (`_SP_DSP_ARRIVED`). Which vocabulary it
+# carries is contested: the 9-value coarse ladder, or the timeline names in
+# `_TIMELINE`. The two overlap only on Route, Delivery and Delivered, which map
+# the same way, so the fallback accepts both.
 _LADDER = {
     "None": ParcelStatus.REGISTERED,
     "Resigned": ParcelStatus.PROBLEM,
@@ -82,6 +83,10 @@ _TIMELINE = {
     "ContactDHL": ParcelStatus.PROBLEM,
 }
 
+# A real parcel carried `SP_DSP` while it waited in a locker, so for this code
+# alone these timeline steps win over `_RAW`. The point is inferred from the
+# locker and warns until a real parcel confirms it.
+_SP_DSP_ARRIVED = {"DeliveredToPoint", "DeliveredToLocker"}
 
 _MAX_INBOX_PAGES = 50
 
@@ -164,7 +169,16 @@ def _warn_unmapped_status(
 
 
 def map_pl_status(raw_status: str | None, ladder_status: str | None) -> ParcelStatus:
-    """Map a raw ``TT_*``/``SP_*`` code, falling back to the timeline step."""
+    """Map a raw ``TT_*``/``SP_*`` code, falling back to the timeline step.
+
+    ``SP_DSP`` is the one known code the timeline step can overrule.
+    """
+    if raw_status == "SP_DSP" and ladder_status in _SP_DSP_ARRIVED:
+        if ladder_status == "DeliveredToPoint":
+            _warn_unmapped_status(
+                raw_status, ladder_status, ParcelStatus.AT_PICKUP_POINT
+            )
+        return ParcelStatus.AT_PICKUP_POINT
     status = (
         _RAW.get(raw_status or "")
         or _LADDER.get(ladder_status or "")
