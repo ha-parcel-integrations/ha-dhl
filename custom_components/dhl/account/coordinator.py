@@ -49,7 +49,7 @@ from ..const import (
 from ..contents import ContentsStore, normalize_code
 from .client import DHLApiClient, DHLApiError, DHLAuthError
 from .countries.de import is_tracked_letter_element, live_position_de
-from .countries.de.letters import LetterGrant, parse_letters
+from .countries.de.letters import parse_letters
 from .countries.de.session import DHLDeSession
 from .parcels import (
     apply_delivered_filter,
@@ -206,7 +206,6 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         self.letters_fetched = False
         self.letters_contract_state: str | None = None
         self._letter_photo_urls: dict[str, str] = {}
-        self._letter_grant: LetterGrant | None = None
         self._letter_first_seen: dict[str, str] = {}
         self._known_letter_ids: set[str] | None = None
         self._letters_attempted_at: datetime | None = None
@@ -556,7 +555,6 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         self._known_letter_ids = current_ids
         self.letters = letters
         self._letter_photo_urls = snapshot.image_urls if snapshot.active else {}
-        self._letter_grant = snapshot.grant
         self.letters_fetched = True
 
     @property
@@ -575,7 +573,7 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         if url is None:
             return None
         try:
-            return await self._client.async_get_letter_photo(url, self._letter_grant)
+            return await self._client.async_get_letter_photo(url)
         finally:
             self._persist_refresh_token_if_rotated()
 

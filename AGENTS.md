@@ -205,7 +205,8 @@ every 30 minutes, and swallows every error; its request has its own path that
 never refreshes the token on a 401 and never logs a body. The photo URL's id
 is the AES-GCM key source, so attributes, events, logs and diagnostics carry
 only its SHA-256 prefix. The
-grant and photo requests need the `dhli` cookie (issue #65); it goes to
+grant is redeemed right after fetching the list, never from the last poll
+(issue #65). Both photo-host requests carry the `dhli` cookie; it goes to
 `www.dhl.de` and `DHL_DE_LETTERS_IMAGE_HOST` over https, never anywhere else. See
 ARCHITECTURE.md's "Letter announcements".
 

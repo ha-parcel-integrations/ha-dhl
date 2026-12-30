@@ -74,7 +74,6 @@ class LettersSnapshot:
     contract_state: str | None
     letters: list[dict]
     image_urls: dict[str, str]
-    grant: LetterGrant | None
 
     @property
     def active(self) -> bool:
@@ -262,7 +261,11 @@ def parse_letters(payload: dict[str, Any], today: date) -> LettersSnapshot:
     if payload.get("basicAuth"):
         _warn_basic_auth_once()
 
-    grant = None
+    return LettersSnapshot(contract_state, letters, image_urls)
+
+
+def parse_grant(payload: dict[str, Any]) -> LetterGrant:
+    """The grant token of an announcement list; raises without one for the photo host."""
     token = payload.get("grantToken")
     token_url = payload.get("accessTokenUrl")
     if (
@@ -271,11 +274,10 @@ def parse_letters(payload: dict[str, Any], today: date) -> LettersSnapshot:
         and isinstance(token_url, str)
         and _is_image_host(token_url)
     ):
-        grant = LetterGrant(token, token_url)
-    elif token and token_url:
+        return LetterGrant(token, token_url)
+    if token and token_url:
         _warn_foreign_host_once()
-
-    return LettersSnapshot(contract_state, letters, image_urls, grant)
+    raise DHLApiError("letters: no usable grant token")
 
 
 async def async_redeem_grant(

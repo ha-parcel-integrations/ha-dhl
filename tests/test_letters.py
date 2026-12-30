@@ -174,9 +174,8 @@ async def test_coordinator_photo(hass):
     assert coordinator.letter_has_photo(A)
     assert await coordinator.async_get_letter_photo(A) == JPEG
     assert await coordinator.async_get_letter_photo("unknown") is None
-    url, grant = client.async_get_letter_photo.call_args.args
+    (url,) = client.async_get_letter_photo.call_args.args
     assert url.endswith("/A?version=1")
-    assert grant.token == "grant"
 
 
 async def test_a_photo_that_rotates_the_refresh_token_persists_it(hass):

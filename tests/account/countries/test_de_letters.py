@@ -3,6 +3,7 @@
 from datetime import date
 import hashlib
 import logging
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -13,9 +14,12 @@ from custom_components.dhl.account.countries.de import async_get_letters_envelop
 from custom_components.dhl.account.countries.de.letters import (
     DHLLetterImageGoneError,
     LetterGrant,
+    async_download_photo,
+    async_redeem_grant,
     decrypt_photo,
     image_content_type,
     letter_id_from_url,
+    parse_grant,
     parse_letters,
     public_letter_id,
 )
@@ -77,7 +81,7 @@ def test_captured_day_without_letters():
             "campaign_link_text": None,
         }
     ]
-    assert snapshot.grant == LetterGrant("grant", f"{HOST}/access-tokens")
+    assert parse_grant(payload()) == LetterGrant("grant", f"{HOST}/access-tokens")
 
 
 def test_the_photo_id_is_never_published():
@@ -180,7 +184,8 @@ def test_a_foreign_host_gets_no_photo_and_no_grant(caplog):
         snapshot = parse_letters(body, TODAY)
     assert len(snapshot.letters) == 1
     assert snapshot.image_urls == {}
-    assert snapshot.grant is None
+    with pytest.raises(DHLApiError, match="no usable grant"):
+        parse_grant(body)
     assert caplog.text.count("host other than") == 1
 
 
@@ -254,7 +259,6 @@ async def test_client_fetches_letters_in_germany():
     assert await _REAL_GET_LETTERS(client) == payload()
 
 
-GRANT = LetterGrant("grant", f"{HOST}/access-tokens")
 URL = f"{HOST}/image/v1.0/UUID1?version=1"
 
 
@@ -265,7 +269,19 @@ def _photo_client(*gets: MagicMock) -> tuple[DHLApiClient, MagicMock]:
     de_session = MagicMock(spec=DHLDeSession)
     de_session.async_get_id_token = AsyncMock(return_value="id-token")
     client = DHLApiClient(session, country="DE", de_session=de_session)
+    client.async_get_letters = AsyncMock(return_value=payload())
     return client, session
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """The client's monotonic clock, in a one-item list."""
+    now = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.dhl.account.client.time",
+        SimpleNamespace(monotonic=lambda: now[0]),
+    )
+    return now
 
 
 async def test_photo_redeems_a_new_grant_once():
@@ -274,15 +290,15 @@ async def test_photo_redeems_a_new_grant_once():
         _ctx(200, data=encrypted), _ctx(200, data=encrypted)
     )
 
-    assert await client.async_get_letter_photo(URL, GRANT) == JPEG
-    assert await client.async_get_letter_photo(URL, GRANT) == JPEG
+    assert await client.async_get_letter_photo(URL) == JPEG
+    assert await client.async_get_letter_photo(URL) == JPEG
     session.post.assert_called_once()
     assert session.post.call_args.kwargs["json"] == {"grant_token": "grant"}
 
 
 async def test_the_photo_host_gets_the_login_cookie():
     client, session = _photo_client(_ctx(200, data=_encrypt("UUID1", JPEG)))
-    await client.async_get_letter_photo(URL, GRANT)
+    await client.async_get_letter_photo(URL)
     assert session.post.call_args.kwargs["cookies"] == {"dhli": "id-token"}
     assert session.get.call_args.kwargs["cookies"] == {"dhli": "id-token"}
 
@@ -296,10 +312,13 @@ async def test_the_photo_host_gets_the_login_cookie():
     ],
 )
 async def test_no_other_host_gets_the_login_cookie(base):
-    client, session = _photo_client(_ctx(200, data=JPEG))
-    await client.async_get_letter_photo(
-        f"{base}/image/v1.0/UUID1", LetterGrant("grant", f"{base}/access-tokens")
+    session = MagicMock()
+    session.post = MagicMock(return_value=_ctx(200))
+    session.get = MagicMock(return_value=_ctx(200, data=JPEG))
+    await async_redeem_grant(
+        session, LetterGrant("grant", f"{base}/access-tokens"), "id-token"
     )
+    await async_download_photo(session, f"{base}/image/v1.0/UUID1", "id-token")
     assert session.post.call_args.kwargs["cookies"] == {}
     assert session.get.call_args.kwargs["cookies"] == {}
 
@@ -308,23 +327,57 @@ async def test_a_photo_without_a_valid_login_asks_the_host_nothing():
     client, session = _photo_client()
     client._de_session.async_get_id_token.side_effect = DHLDeAuthError("x")
     with pytest.raises(DHLAuthError):
-        await client.async_get_letter_photo(URL, GRANT)
+        await client.async_get_letter_photo(URL)
     session.post.assert_not_called()
     session.get.assert_not_called()
 
 
-async def test_photo_redeems_again_after_a_rejection():
-    client, session = _photo_client(_ctx(401), _ctx(200, data=_encrypt("UUID1", JPEG)))
-    assert await client.async_get_letter_photo(URL, GRANT) == JPEG
-    assert session.post.call_count == 2
+async def test_photo_redeems_a_fresh_grant_after_a_rejection(clock):
+    encrypted = _encrypt("UUID1", JPEG)
+    client, session = _photo_client(
+        _ctx(200, data=encrypted), _ctx(401), _ctx(200, data=encrypted)
+    )
+    assert await client.async_get_letter_photo(URL) == JPEG
+
+    clock[0] += 3600
+    client.async_get_letters.return_value = {**payload(), "grantToken": "newer"}
+    assert await client.async_get_letter_photo(URL) == JPEG
+    assert [call.kwargs["json"] for call in session.post.call_args_list] == [
+        {"grant_token": "grant"},
+        {"grant_token": "newer"},
+    ]
+
+
+async def test_a_failing_grant_is_not_asked_for_on_every_view(clock):
+    client, session = _photo_client(_ctx(200, data=_encrypt("UUID1", JPEG)))
+    session.post = MagicMock(return_value=_ctx(401))
+    for _ in range(3):
+        with pytest.raises(DHLApiError, match="token HTTP 401"):
+            await client.async_get_letter_photo(URL)
+    session.post.assert_called_once()
+    client.async_get_letters.assert_awaited_once()
+    session.get.assert_not_called()
+
+    clock[0] += 61
+    session.post = MagicMock(return_value=_ctx(204))
+    assert await client.async_get_letter_photo(URL) == JPEG
+
+
+async def test_a_list_without_a_grant_fetches_no_photo():
+    client, session = _photo_client()
+    client.async_get_letters.return_value = {**payload(), "grantToken": None}
+    with pytest.raises(DHLApiError, match="no usable grant"):
+        await client.async_get_letter_photo(URL)
+    session.post.assert_not_called()
+    session.get.assert_not_called()
 
 
 async def test_photo_gone_and_failed():
     client, _ = _photo_client(_ctx(404), _ctx(500))
     with pytest.raises(DHLLetterImageGoneError):
-        await client.async_get_letter_photo(URL, None)
+        await client.async_get_letter_photo(URL)
     with pytest.raises(DHLApiError):
-        await client.async_get_letter_photo(URL, None)
+        await client.async_get_letter_photo(URL)
 
 
 async def test_letters_envelope_never_refreshes_on_a_401():
@@ -393,7 +446,7 @@ async def test_the_grant_answer_is_described_without_values():
     answer.__aenter__.return_value.content_type = "application/json"
     session.post = MagicMock(return_value=answer)
 
-    await client.async_get_letter_photo(URL, GRANT)
+    await client.async_get_letter_photo(URL)
     assert client.last_grant_answer == (
         "token HTTP 200, content-type=application/json, "
         "keys=['accessToken'], set-cookie=True"
@@ -409,7 +462,7 @@ async def test_a_photo_failure_carries_the_grant_answer():
     answer.__aenter__.return_value.json = AsyncMock(side_effect=ValueError)
     session.post = MagicMock(return_value=answer)
     with pytest.raises(DHLApiError, match="set-cookie=False"):
-        await client.async_get_letter_photo(URL, GRANT)
+        await client.async_get_letter_photo(URL)
 
 
 async def test_a_rejected_grant_is_remembered():
@@ -419,5 +472,5 @@ async def test_a_rejected_grant_is_remembered():
     answer.__aenter__.return_value.content_type = "text/html"
     session.post = MagicMock(return_value=answer)
     with pytest.raises(DHLApiError, match="token HTTP 403"):
-        await client.async_get_letter_photo(URL, GRANT)
+        await client.async_get_letter_photo(URL)
     assert "token HTTP 403" in client.last_grant_answer

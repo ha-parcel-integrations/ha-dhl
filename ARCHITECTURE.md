@@ -669,12 +669,14 @@ They are never parcels, so they live beside the parcel lists
   the AES-GCM key (0-32), nonce (32-44) and associated data (44-56). So
   neither the URL nor that id is published: a letter's `id` is the first 16 hex
   characters of its SHA-256, and the URLs stay in the coordinator.
-- **The photo host wants the login cookie and a redeemed grant.** The list carries `grantToken` and
+- **The photo host wants a freshly issued grant.** The list carries `grantToken` and
   `accessTokenUrl`; `DHLApiClient.async_get_letter_photo` POSTs
-  `{"grant_token": …}` there once per new grant (the cookie lands in the
-  entry's own jar) and once more after a 401/403. Both the redeem and the photo
-  request carry the `dhli` cookie: without it the redeem answers 401 (issue
-  #65); whether the photo request needs it too is untested. Cookie and grant
+  `{"grant_token": …}` there (the cookie lands in the entry's own jar) before
+  the first photo and again after a 401/403, at most once a minute. The grant
+  always comes from a list fetched at that moment, never from the last poll:
+  with a grant of up to 30 minutes old the redeem kept answering 401 (issue
+  #65); how long one lives is unknown. Both requests also carry the `dhli`
+  cookie; whether the host needs it is untested. Cookie and grant
   only go to `https://` on `DHL_DE_LETTERS_IMAGE_HOST`; another host warns once
   and gets nothing. A photo can load during a poll, so token refreshes are
   serialised in `DHLDeSession`, and a rotated refresh token is persisted after

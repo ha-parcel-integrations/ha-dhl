@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -33,10 +34,10 @@ from .countries.de import (
 )
 from .countries.de.letters import (
     DHLLetterImageGoneError,
-    LetterGrant,
     async_download_photo,
     async_redeem_grant,
     decrypt_photo,
+    parse_grant,
 )
 from .countries.pl import async_get_incoming as async_get_pl_incoming
 
@@ -47,6 +48,8 @@ if TYPE_CHECKING:
 __all__ = ["DHLApiClient", "DHLApiError", "DHLAuthError"]
 
 _LOGGER = logging.getLogger(__name__)
+
+_GRANT_RETRY_SECONDS = 60
 
 
 class DHLApiClient:
@@ -77,7 +80,8 @@ class DHLApiClient:
         # A stub that failed is missing from that answer, not gone.
         self.last_incoming_complete = True
         self._photo_lock = asyncio.Lock()
-        self._redeemed_grant: LetterGrant | None = None
+        self._photo_access = False
+        self._grant_attempted_at: float | None = None
         # What the photo host last answered a grant with, values left out.
         self.last_grant_answer: str | None = None
 
@@ -225,22 +229,20 @@ class DHLApiClient:
             self._session, self._require_de_session()
         )
 
-    async def async_get_letter_photo(
-        self, url: str, grant: LetterGrant | None
-    ) -> bytes:
+    async def async_get_letter_photo(self, url: str) -> bytes:
         """Download and decrypt one envelope photo.
 
-        The photo host wants the login cookie and a redeemed grant token; a new
-        grant is redeemed first, and a rejected download redeems once more.
+        The photo host wants a redeemed grant token. One is fetched before the
+        first photo, and again once the host rejects a download.
         """
         async with self._photo_lock:
-            id_token = await async_get_id_token(self._require_de_session())
-            if grant is not None and grant != self._redeemed_grant:
-                await self._async_redeem(grant, id_token)
-            status, data = await async_download_photo(self._session, url, id_token)
-            if status in (401, 403) and grant is not None:
-                await self._async_redeem(grant, id_token)
-                status, data = await async_download_photo(self._session, url, id_token)
+            if not self._photo_access and not await self._async_renew_photo_access():
+                raise DHLApiError(
+                    f"letter photo not asked; last {self.last_grant_answer}"
+                )
+            status, data = await self._async_download_photo(url)
+            if status in (401, 403) and await self._async_renew_photo_access():
+                status, data = await self._async_download_photo(url)
         if status in (404, 410):
             raise DHLLetterImageGoneError(f"letter photo HTTP {status}")
         if status != 200:
@@ -249,12 +251,33 @@ class DHLApiClient:
             )
         return decrypt_photo(url, data)
 
-    async def _async_redeem(self, grant: LetterGrant, id_token: str) -> None:
+    async def _async_download_photo(self, url: str) -> tuple[int, bytes]:
+        id_token = await async_get_id_token(self._require_de_session())
+        return await async_download_photo(self._session, url, id_token)
+
+    async def _async_renew_photo_access(self) -> bool:
+        """Redeem a grant from a list fetched right now; ``False`` if too soon.
+
+        A grant from the last poll can be half an hour old by the time someone
+        looks at a photo, and the host then answers 401 (issue #65). Every view
+        of every letter ends up here while it fails, hence the pause.
+        """
+        now = time.monotonic()
+        if (
+            self._grant_attempted_at is not None
+            and now - self._grant_attempted_at < _GRANT_RETRY_SECONDS
+        ):
+            return False
+        self._grant_attempted_at = now
+        self._photo_access = False
         try:
+            grant = parse_grant(await self.async_get_letters() or {})
+            id_token = await async_get_id_token(self._require_de_session())
             self.last_grant_answer = await async_redeem_grant(
                 self._session, grant, id_token
             )
         except DHLApiError as err:
             self.last_grant_answer = str(err)
             raise
-        self._redeemed_grant = grant
+        self._photo_access = True
+        return True
