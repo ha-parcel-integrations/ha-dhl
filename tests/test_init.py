@@ -2,13 +2,14 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.dhl import _platforms
+from custom_components.dhl import _platforms, async_remove_entry
 from custom_components.dhl.const import (
     CONF_ACCOUNT_SUBJECT,
     CONF_COUNTRY,
@@ -16,6 +17,7 @@ from custom_components.dhl.const import (
     CONF_REFRESH_TOKEN,
     CONF_SOURCE,
     CONF_TRACKING_CODE,
+    DHL_DE_REVOKE_URL,
     DOMAIN,
     PLATFORMS,
     SOURCE_TRACKING,
@@ -286,3 +288,31 @@ async def test_services_registered_and_removed_with_last_entry(hass):
         await hass.async_block_till_done()
 
         assert not hass.services.has_service(DOMAIN, "track_parcel")
+
+
+async def test_removing_a_german_account_ends_its_login(hass, aioclient_mock, caplog):
+    aioclient_mock.post(DHL_DE_REVOKE_URL, status=200)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    await async_remove_entry(hass, entry)
+    assert aioclient_mock.mock_calls[0][2]["token"] == "refresh-token"
+    assert "Could not end" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "answer", [{"status": 401}, {"exc": aiohttp.ClientError()}, {"exc": TimeoutError()}]
+)
+async def test_a_failed_sign_out_is_only_logged(hass, aioclient_mock, caplog, answer):
+    aioclient_mock.post(DHL_DE_REVOKE_URL, **answer)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    await async_remove_entry(hass, entry)
+    assert entry.entry_id in caplog.text
+    assert "refresh-token" not in caplog.text
+
+
+async def test_removing_a_polish_account_signs_nothing_out(hass, aioclient_mock):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_COUNTRY: "PL"})
+    entry.add_to_hass(hass)
+    await async_remove_entry(hass, entry)
+    assert not aioclient_mock.mock_calls

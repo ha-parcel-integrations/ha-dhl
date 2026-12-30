@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 
 from .account.client import DHLApiClient
 from .account.coordinator import DHLCoordinator
-from .account.countries.de.session import DHLDeSession
+from .account.countries.de.session import DHLDeSession, DHLDeSessionError
 from .account.countries.pl.session import DHLPlSession
 from .api.client import DHLUnifiedClient
 from .api.coordinator import DHLUnifiedCoordinator
@@ -213,9 +213,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: DHLConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: DHLConfigEntry) -> None:
-    """Delete the entry's persisted cache and contents when it is removed."""
+    """Delete what the entry stored and end a German account's login."""
     await ContentsStore(hass, entry.entry_id).async_remove()
-    if entry.data.get(CONF_SOURCE, SOURCE_ACCOUNT) == SOURCE_TRACKING:
+    source = entry.data.get(CONF_SOURCE, SOURCE_ACCOUNT)
+    refresh_token = entry.data.get(CONF_REFRESH_TOKEN)
+    if source == SOURCE_ACCOUNT and refresh_token:
+        try:
+            await DHLDeSession(
+                async_get_clientsession(hass), refresh_token=refresh_token
+            ).async_revoke()
+        except DHLDeSessionError as err:
+            _LOGGER.warning(
+                "Could not end the DHL login of entry %s: %s", entry.entry_id, err
+            )
+    if source == SOURCE_TRACKING:
         await Store(
             hass,
             TRACKING_STORAGE_VERSION,

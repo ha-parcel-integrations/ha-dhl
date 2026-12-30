@@ -244,7 +244,7 @@ is left in transit. See
 
 ## Removal
 
-Standard HA removal applies: **Settings → Devices & Services → DHL → ⋮ → Delete**. Nothing is stored on DHL's side beyond the normal session your account already has.
+Standard HA removal applies: **Settings → Devices & Services → DHL → ⋮ → Delete**. For a German account this also ends its login at DHL. If DHL can't be reached at that moment, the log says so.
 
 ## Sensors
 

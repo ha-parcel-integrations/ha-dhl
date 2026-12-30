@@ -108,9 +108,11 @@ DHL_DE_REDIRECT_URL_DOCS_URL = (
 
 # OIDC root ends in `/login` — the bare tenant root is display-only and 404s
 # on a discovery fetch. Authorization/token endpoints are read from the
-# discovery document at runtime, never hardcoded.
+# discovery document at runtime, never hardcoded; the sign-out is best effort
+# and not worth a discovery call.
 DHL_DE_OIDC_ROOT = "https://login.dhl.de/af5f9bb6-27ad-4af4-9445-008e7a5cddb8/login"
 DHL_DE_DISCOVERY_URL = f"{DHL_DE_OIDC_ROOT}/.well-known/openid-configuration"
+DHL_DE_REVOKE_URL = f"{DHL_DE_OIDC_ROOT}/token/revoke"
 
 # The current DHL Paket app's public native client authenticates fine but
 # gets an empty account-inbox listing back — confirmed live, repeatedly.

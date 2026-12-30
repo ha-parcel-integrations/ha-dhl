@@ -48,6 +48,7 @@ from ....const import (
     DHL_DE_LOGIN_CLAIMS,
     DHL_DE_REDIRECT_URI,
     DHL_DE_REQUEST_TIMEOUT_SECONDS,
+    DHL_DE_REVOKE_URL,
     DHL_DE_SCOPE,
     DHL_DE_TOKEN_HEADERS,
     DHL_DE_TOKEN_REFRESH_MARGIN_SECONDS,
@@ -57,6 +58,8 @@ from ....const import (
 _LOGGER = logging.getLogger(__name__)
 
 TOKEN_REFRESH_MARGIN = timedelta(seconds=DHL_DE_TOKEN_REFRESH_MARGIN_SECONDS)
+# Removing an entry waits for the sign-out, so it must not hang on it.
+_REVOKE_TIMEOUT = aiohttp.ClientTimeout(total=15)
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=DHL_DE_REQUEST_TIMEOUT_SECONDS)
 
 # Fallback lifetime when a token response carries no `expires_in` at all —
@@ -379,6 +382,32 @@ class DHLDeSession:
             )
             raise DHLDeAuthError(
                 f"refreshed ID token has no {DHL_DE_ACCOUNT_CLAIM} claim"
+            )
+
+    async def async_revoke(self) -> None:
+        """End the login at DHL, so its refresh token can't renew access."""
+        if self.refresh_token is None:
+            return
+        headers = {
+            **DHL_DE_TOKEN_HEADERS,
+            "Authorization": aiohttp.BasicAuth(DHL_DE_CLIENT_ID, "").encode(),
+        }
+        try:
+            async with self._session.post(
+                DHL_DE_REVOKE_URL,
+                data={
+                    "token": self.refresh_token,
+                    "token_type_hint": "refresh_token",
+                },
+                headers=headers,
+                timeout=_REVOKE_TIMEOUT,
+            ) as response:
+                status = response.status
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise DHLDeSessionError("sign-out service unreachable") from err
+        if status != 200:
+            raise DHLDeSessionError(
+                f"sign-out refused (HTTP {status})", status_code=status
             )
 
     async def _async_post_token(self, url: str, body: dict[str, str]) -> dict[str, Any]:

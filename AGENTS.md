@@ -88,6 +88,9 @@ rotated server-side and the retry gets `invalid_grant`. `config_flow.py` catches
 `TimeoutError` alongside `aiohttp.ClientError` — a total-timeout raises the
 former.
 
+**Removing a German account entry revokes its refresh token, best effort**: a failure
+logs one warning and never blocks the removal.
+
 **The stored credential is the refresh token, never a password.** One forced
 refresh on a 401, **never a retry loop**. A rotated refresh token must be
 persisted (`pop_refresh_token_changed` → written back to `entry.data` after
