@@ -516,6 +516,16 @@ cookies. Unlocked on an account parcel addressed to the account holder:
 **seen live** — `CD20` then `CD10`, matching the website's "Noch etwas mehr
 als 20 Zustellstopps", with `state: ok` and `tourCoords` moving between polls.
 
+**The destination is published as a zone only (issue #56).** With `state: ok`,
+`destination_coordinates_de()` reads `liveTracking.destinationCoords` and the
+account coordinator turns it into the entity id of the active Home Assistant
+zone, `raw.destination_zone`, whatever the `live_tracking` option says. The
+coordinates themselves are never kept, published or logged. The zone is
+remembered in memory by barcode, because DHL is only known to send the
+destination while the parcel is live and the zone is needed after delivery; it
+is dropped once a complete poll no longer lists the parcel. The manifest
+depends on `zone`, so the zones exist at the first poll.
+
 **The van's position is opt-in (`live_tracking`).** `live_position_de()` reads
 `liveTracking.tourCoords` (never `destinationCoords`) for a parcel out for
 delivery with `state: ok`; the account coordinator keeps the result in

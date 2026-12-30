@@ -1118,19 +1118,13 @@ def _stops_away(live_tracking: Any) -> tuple[int | None, bool]:
     return stops, minimum
 
 
-def live_position_de(raw: dict) -> dict | None:
-    """Where the van bringing this element is, if DHL's live tracking says so.
-
-    ``liveTracking.tourCoords`` is the van; ``destinationCoords`` (the
-    recipient) is left out on purpose. Only a ``state`` of ``ok`` with both
-    coordinates counts. Never logged: the position places the van near the
-    recipient.
-    """
+def _live_coordinates(raw: dict, key: str) -> tuple[float, float] | None:
+    """One pair of live-tracking coordinates, while DHL tracks the element live."""
     details = raw.get("sendungsdetails")
     live = details.get("liveTracking") if isinstance(details, dict) else None
     if not isinstance(live, dict) or live.get("state") != "ok":
         return None
-    coords = live.get("tourCoords")
+    coords = live.get(key)
     if not isinstance(coords, dict):
         return None
     latitude, longitude = coords.get("lat"), coords.get("lng")
@@ -1141,10 +1135,33 @@ def live_position_de(raw: dict) -> dict | None:
         and not isinstance(longitude, bool)
     ):
         return None
-    stops_away, minimum = _stops_away(live)
+    return float(latitude), float(longitude)
+
+
+def destination_coordinates_de(raw: dict) -> tuple[float, float] | None:
+    """Where this element is delivered, if DHL's live tracking says so.
+
+    This is the recipient's address: only good for finding the matching Home
+    Assistant zone, never to be published, stored or logged.
+    """
+    return _live_coordinates(raw, "destinationCoords")
+
+
+def live_position_de(raw: dict) -> dict | None:
+    """Where the van bringing this element is, if DHL's live tracking says so.
+
+    ``liveTracking.tourCoords`` is the van; ``destinationCoords`` (the
+    recipient) is left out on purpose. Only a ``state`` of ``ok`` with both
+    coordinates counts. Never logged: the position places the van near the
+    recipient.
+    """
+    coordinates = _live_coordinates(raw, "tourCoords")
+    if coordinates is None:
+        return None
+    stops_away, minimum = _stops_away(raw["sendungsdetails"]["liveTracking"])
     return {
-        "latitude": float(latitude),
-        "longitude": float(longitude),
+        "latitude": coordinates[0],
+        "longitude": coordinates[1],
         "stops_away": stops_away,
         "stops_away_is_minimum": minimum,
     }
@@ -1364,6 +1381,8 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
             **_published_raw(raw),
             "stops_away": stops_away,
             "stops_away_is_minimum": stops_away_is_minimum,
+            # Filled in by the coordinator, which knows the zones.
+            "destination_zone": None,
         },
     }
 
@@ -1371,6 +1390,7 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
 __all__ = [
     "async_get_by_number_envelope",
     "async_get_inbox_envelope",
+    "destination_coordinates_de",
     "find_element_by_id",
     "is_not_found",
     "is_outgoing_element",

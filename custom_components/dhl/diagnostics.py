@@ -65,6 +65,7 @@ TO_REDACT = {
     "gesuchteSendungsnummer",
     "sendungsname",
     "liveTracking",
+    "destination_zone",
     "zsmShipmentToken",
     # DHL Freight Sweden's shipment: its numbers, the parties' towns and the
     # service point near the recipient

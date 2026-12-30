@@ -285,6 +285,22 @@ triggers:
 - **Only when DHL unlocks live tracking.** DHL's website shows it once the recipient's postal code is entered, which this integration cannot send. A parcel looked up by number, or one in your account that is addressed to someone else, stays locked, and `stops_away` is then `null`. A parcel in your account addressed to you is unlocked on the delivery day.
 - **It is as fresh as the last poll** — every 2 minutes with **Follow the driver on the map** on, see below.
 
+### Destination zone (DHL Germany)
+
+If you receive parcels at more than one address, `raw.destination_zone` on the parcel sensor tells which one a parcel goes to. It is the entity id of the Home Assistant [zone](https://www.home-assistant.io/integrations/zone/) the delivery address lies in, for example `zone.home`:
+
+```yaml
+conditions:
+  - condition: template
+    value_template: >-
+      {{ (state_attr('sensor.dhl_<hub>_parcel_<code>', 'raw') or {}).get('destination_zone') == 'zone.family' }}
+```
+
+- **Known from the delivery day**, once DHL tracks the parcel live, with the same limits as the stop count above. It is `null` before that, and when the address is in none of your zones.
+- **It stays on the parcel after delivery**, until Home Assistant restarts or the integration reloads.
+- **For addresses close together, keep the zones small.** Where zones overlap, Home Assistant picks the smallest one.
+- **Only the zone is published**, never the coordinates of the address.
+
 ### Live driver tracking (DHL Germany)
 
 Turn on **Follow the driver on the map** in the options of a German account hub,
@@ -301,7 +317,8 @@ for DHL's "more than N"), and whether yours is the next stop (`next_stop`).
 - **The tracker comes and goes with the delivery**: it appears when DHL shows
   the van and is removed once the parcel is no longer out for delivery.
 - **Only the van.** DHL's live tracking also carries the coordinates of the
-  delivery address; they are not used, and neither set of coordinates appears
+  delivery address; they are only used to find the
+  [destination zone](#destination-zone-dhl-germany), and neither set of coordinates appears
   in the parcel sensors' `raw` attribute or in events. The token DHL's
   "Sendung verfügen" accepts is left out of `raw` as well.
 - **Stored in your history.** Like any tracker state, the van's position is

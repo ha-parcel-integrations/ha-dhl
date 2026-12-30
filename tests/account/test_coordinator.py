@@ -7,8 +7,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+)
 
 from custom_components.dhl.account.client import DHLApiClient
 from custom_components.dhl.account.coordinator import (
@@ -818,6 +822,76 @@ async def test_live_incomplete_when_an_inbox_stub_failed(hass):
     await coordinator._async_update_data()
 
     assert coordinator.live_complete is False
+
+
+_DESTINATION = {**_LIVE, "destinationCoords": {"lat": 52.0, "lng": 13.0}}
+
+
+async def _zones(hass, *zones: tuple[str, float, int]) -> None:
+    """Set up zones by name, latitude and radius, all at longitude 13."""
+    assert await async_setup_component(
+        hass,
+        "zone",
+        {
+            "zone": [
+                {"name": name, "latitude": lat, "longitude": 13.0, "radius": radius}
+                for name, lat, radius in zones
+            ]
+        },
+    )
+
+
+def _zone_of(parcels: list[dict]) -> str | None:
+    return parcels[0]["raw"]["destination_zone"]
+
+
+async def test_destination_zone_without_the_live_tracking_option(hass):
+    # About 33 m apart, so both contain the destination.
+    await _zones(hass, ("Mine", 52.0003, 100), ("Family", 52.0, 20))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(
+        hass, entry, _client([_live_sample(live_tracking=_DESTINATION)])
+    )
+
+    parcels = await coordinator._async_update_data()
+
+    assert _zone_of(parcels) == "zone.family"
+    assert "destinationCoords" not in str(parcels)
+    assert coordinator.live == {}
+
+
+async def test_destination_outside_every_zone_is_none(hass):
+    await _zones(hass, ("Elsewhere", 53.0, 100))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    coordinator = _coordinator(
+        hass, entry, _client([_live_sample(live_tracking=_DESTINATION)])
+    )
+    assert _zone_of(await coordinator._async_update_data()) is None
+
+
+async def test_destination_zone_stays_after_delivery_until_delisted(hass):
+    await _zones(hass, ("Family", 52.0, 50))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    client = _client([_live_sample(live_tracking=_DESTINATION)])
+    coordinator = _coordinator(hass, entry, client)
+    events = async_capture_events(hass, "dhl_parcel_delivered")
+    await coordinator._async_update_data()
+
+    client.async_get_incoming.return_value = ([delivered_sample(ACTIVE_CODE)], False)
+    await coordinator._async_update_data()
+    assert events[0].data["raw"]["destination_zone"] == "zone.family"
+
+    client.last_incoming_complete = False
+    client.async_get_incoming.return_value = ([], False)
+    await coordinator._async_update_data()
+    assert coordinator._destination_zones == {ACTIVE_CODE: "zone.family"}
+
+    client.last_incoming_complete = True
+    await coordinator._async_update_data()
+    assert coordinator._destination_zones == {}
 
 
 async def test_live_positions_skip_parcels_not_out_for_delivery(hass):

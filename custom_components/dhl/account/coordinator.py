@@ -16,6 +16,7 @@ import logging
 from zoneinfo import ZoneInfo
 
 import aiohttp
+from homeassistant.components.zone import async_active_zone
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -48,7 +49,11 @@ from ..const import (
 )
 from ..contents import ContentsStore, normalize_code
 from .client import DHLApiClient, DHLApiError, DHLAuthError
-from .countries.de import is_tracked_letter_element, live_position_de
+from .countries.de import (
+    destination_coordinates_de,
+    is_tracked_letter_element,
+    live_position_de,
+)
 from .countries.de.letters import parse_letters
 from .countries.de.session import DHLDeSession
 from .parcels import (
@@ -198,6 +203,9 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         # incomplete ``live`` may still be valid, so it is not removed then.
         self.live_complete = True
         self._tracked_fetch_failed = False
+        # barcode -> the zone a parcel goes to. DHL only sends the destination
+        # while it tracks a parcel live, and the zone matters after that too.
+        self._destination_zones: dict[str, str | None] = {}
         # Germany's letter announcement (Briefankündigung). ``letters`` is
         # the published list, upcoming first; the photo URLs and the grant
         # token stay here, never in a state attribute or event.
@@ -429,6 +437,8 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
         ]
         incoming_entries = [(parcel.get("barcode"), parcel) for parcel in normalized]
         self._apply_contents(incoming_entries)
+        if country == "DE":
+            self._apply_destination_zones(incoming_elements, normalized)
         active = [parcel for parcel in normalized if not parcel["delivered"]]
         delivered = [parcel for parcel in normalized if parcel["delivered"]]
 
@@ -591,6 +601,28 @@ class DHLCoordinator(DataUpdateCoordinator[list[dict]]):
                 self.hass.bus.async_fire(
                     f"{DOMAIN}_letter_announced", {**letter, "device_id": device_id}
                 )
+
+    def _apply_destination_zones(
+        self, elements: list[dict], parcels: list[dict]
+    ) -> None:
+        """Put the zone each parcel goes to in ``raw``, never the coordinates.
+
+        ``None`` while DHL has not sent the destination, and when it lies in
+        no zone.
+        """
+        for element, parcel in zip(elements, parcels, strict=True):
+            barcode = parcel["barcode"]
+            if barcode and (coordinates := destination_coordinates_de(element)):
+                zone = async_active_zone(self.hass, *coordinates)
+                self._destination_zones[barcode] = zone.entity_id if zone else None
+            parcel["raw"]["destination_zone"] = self._destination_zones.get(barcode)
+        if self._client.last_incoming_complete and not self._tracked_fetch_failed:
+            listed = {parcel["barcode"] for parcel in parcels}
+            self._destination_zones = {
+                barcode: zone
+                for barcode, zone in self._destination_zones.items()
+                if barcode in listed
+            }
 
     def _live_positions(
         self, country: str, elements: list[dict], parcels: list[dict]
