@@ -628,9 +628,10 @@ Packstation drop-off ("vom Absender in die Packstation eingeliefert", status
 "Einlieferung in Packstation"), in the status or any event: that is the
 hand-over to DHL, so the parcel is `in_transit` without the warning (issue
 #59, three real returns). A Filiale drop-off text is unseen and not matched.
-For outgoing parcels the `retoure` / `ruecksendung`
-flags do not set `returning`; only incoming parcels take that override, so an
-outgoing return keeps its normal mapping and is `delivered` once it arrives.
+An outgoing `retoure` (a customer return) does not set `returning`: it keeps
+its normal mapping and is `delivered` once it arrives. An outgoing
+`ruecksendung`, a parcel coming back to its sender, is `returning` like an
+incoming one (issue #30; not yet seen on a real outgoing parcel).
 
 Otherwise an outgoing parcel's status stays `UNKNOWN` until `istZugestellt` (or the
 derived ladder) says the journey is over; that flag is folded into the status,

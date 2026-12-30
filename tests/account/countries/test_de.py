@@ -587,6 +587,23 @@ def test_normalize_outgoing_retoure_does_not_set_returning():
     assert normalize_parcel_de(raw)["status"] == ParcelStatus.UNKNOWN
 
 
+@pytest.mark.parametrize("finished", [False, True])
+def test_normalize_outgoing_ruecksendung_is_returning(finished):
+    """A sent parcel on its way back to its sender (issue #30)."""
+    raw = element(
+        ACTIVE_CODE,
+        fortschritt=5 if finished else 3,
+        ist_zugestellt=finished,
+        sendungsname="Jane Doe",
+        sendungsrichtung="ABGEHEND",
+        retoure=False,
+        ruecksendung=True,
+    )
+    parcel = normalize_parcel_de(raw)
+    assert parcel["status"] == ParcelStatus.RETURNING
+    assert parcel["delivered"] is finished
+
+
 def test_normalize_outgoing_delivered_retoure_is_delivered():
     raw = element(
         ACTIVE_CODE,

@@ -1306,10 +1306,11 @@ def normalize_parcel_de(raw: dict, *, include_history: bool = False) -> dict:
 
     # Confirmed live: shipment-level `retoure`/`ruecksendung` flags, distinct
     # from the per-event `events[].ruecksendung` — ORed since either can be
-    # the one actually set.
+    # the one actually set. A `retoure` the user sends is a customer return on
+    # its normal way; `ruecksendung` is a parcel coming back to its sender.
     retoure = details.get("retoure")
     ruecksendung = details.get("ruecksendung")
-    if (bool(retoure) or bool(ruecksendung)) and not is_outgoing:
+    if ruecksendung or (retoure and not is_outgoing):
         status = ParcelStatus.RETURNING
 
     presumed_delivered_at = None
